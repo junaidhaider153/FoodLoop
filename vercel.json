@@ -1,6 +1,8 @@
 {
   "version": 2,
-  "buildCommand": "npm run prisma:generate -w backend && npm run build",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "npx prisma generate --schema=backend/prisma/schema.prisma && npm --prefix backend run build && npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.ts": {

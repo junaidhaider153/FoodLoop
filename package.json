@@ -7,11 +7,11 @@
     "frontend"
   ],
   "scripts": {
-    "setup": "npm install && npm run prisma:generate -w backend && npm run db:push -w backend && npm run supabase:sql -w backend && npm run seed",
-    "dev": "concurrently -n \"API,WEB\" -c \"green,cyan\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
-    "seed": "npm run seed -w backend",
-    "test": "npm test -w backend",
-    "build": "npm run build -w backend && npm run build -w frontend"
+    "setup": "npm install && npx prisma generate --schema=backend/prisma/schema.prisma && npm --prefix backend run db:push && npm --prefix backend run supabase:sql && npm run seed",
+    "dev": "concurrently -n \"API,WEB\" -c \"green,cyan\" \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "seed": "npm --prefix backend run seed",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
