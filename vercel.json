@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "buildCommand": "npm run prisma:generate -w backend && npm run build -w frontend",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/expire",
+      "schedule": "0 0 * * *"
+    }
+  ]
+}

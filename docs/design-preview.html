@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodLoop – Bold Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b3022;--cream:#fff4ec;--peach:#f6e6d9;--forest:#2F5D3A;--sage:#DCE8C6;--orange:#FF7A3D;--gold:#FFC93C;
+--avail:#4C8C3A;--res:#2F7F86;--urgent:#C4452D;--soon:#E39A1F}
+*{box-sizing:border-box;margin:0}
+body{background:var(--cream);color:var(--ink);font:17px/1.5 'Bricolage Grotesque',system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:.95;text-transform:uppercase}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:16px 28px}
+.logo{font:400 30px Anton,sans-serif;display:flex;align-items:center;gap:8px}
+.logo i{width:30px;height:30px;border:5px solid var(--forest);border-right-color:var(--orange);border-radius:50%;display:inline-block;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn{display:inline-block;font:800 16px 'Bricolage Grotesque',sans-serif;border:2.5px solid var(--ink);border-radius:9999px;padding:12px 24px;background:var(--gold);color:var(--ink);cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s;text-decoration:none}
+.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.btn.g{background:var(--forest);color:var(--cream)}.btn.o{background:var(--orange)}.btn.w{background:var(--cream)}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:30px;padding:30px 28px 70px;max-width:1240px;margin:auto;align-items:center}
+.hero h1{font-size:clamp(64px,11vw,168px);letter-spacing:-.01em}
+.hero h1 span{color:var(--forest)}
+.hero h1 em{font-style:normal;background:var(--orange);padding:0 .12em;border-radius:.12em;display:inline-block;transform:rotate(-2deg)}
+.hero p{font-size:20px;max-width:480px;margin:22px 0 28px}
+.stack{position:relative;height:430px}
+.tc{position:absolute;width:300px;border:2.5px solid var(--ink);border-radius:24px;padding:18px;box-shadow:6px 6px 0 var(--ink)}
+.tc h3{font-size:30px;margin-bottom:4px}.tc small{font-weight:600}
+.t1{background:var(--sage);left:0;top:10px;transform:rotate(-5deg)}
+.t2{background:var(--gold);right:0;top:120px;transform:rotate(4deg)}
+.t3{background:var(--peach);left:30px;top:260px;transform:rotate(-2deg)}
+.cd{display:inline-block;font:800 14px 'Bricolage Grotesque';border:2px solid var(--ink);border-radius:9999px;padding:2px 12px;background:var(--cream);margin-top:8px}
+.cd.amber{background:var(--soon)}.cd.red{background:var(--urgent);color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+.sticker{position:absolute;right:-6px;top:-10px;width:112px;height:112px;border-radius:50%;background:var(--orange);border:2.5px solid var(--ink);display:grid;place-items:center;text-align:center;font:400 22px/1 Anton;transform:rotate(14deg);z-index:3}
+.mq{background:var(--forest);color:var(--cream);border-block:3px solid var(--ink);overflow:hidden;white-space:nowrap;padding:14px 0}
+.mq div{display:inline-block;font:400 30px Anton;text-transform:uppercase;animation:mq 28s linear infinite}
+.mq b{color:var(--gold);margin:0 22px}
+@keyframes mq{to{transform:translateX(-50%)}}
+section{padding:80px 28px}.in{max-width:1240px;margin:auto}
+h2{font-size:clamp(48px,8vw,110px);margin-bottom:34px}
+.sage{background:var(--sage)}
+.moves{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.mv{border:2.5px solid var(--ink);border-radius:28px;padding:28px;box-shadow:7px 7px 0 var(--ink);min-height:300px;display:flex;flex-direction:column;justify-content:space-between}
+.mv:nth-child(1){background:var(--orange);transform:rotate(-1.5deg)}.mv:nth-child(2){background:var(--gold);transform:rotate(1deg)}.mv:nth-child(3){background:var(--forest);color:var(--cream);transform:rotate(-.8deg)}
+.mv .n{font:400 120px/.8 Anton;opacity:.9}.mv h3{font-size:44px;margin:14px 0 6px}
+.feed{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.fc{background:var(--cream);border:2.5px solid var(--ink);border-radius:26px;padding:22px;box-shadow:6px 6px 0 var(--ink);display:grid;gap:10px;align-content:start}
+.fc h3{font-size:36px}
+.chip{justify-self:start;font:800 12px 'Bricolage Grotesque';color:#fff;padding:3px 12px;border-radius:9999px;border:2px solid var(--ink)}
+.bar{height:12px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;background:var(--peach)}.bar i{display:block;height:100%;background:var(--avail);transition:width .2s}
+input[type=range]{width:100%;accent-color:var(--forest)}
+.stamp{display:none;font:400 40px Anton;color:var(--res);border:4px solid var(--res);border-radius:14px;padding:4px 14px;transform:rotate(-6deg);justify-self:start}
+.fc.done .stamp{display:inline-block;animation:pop .4s}.fc.done .rs{display:none}
+@keyframes pop{from{transform:scale(2.2) rotate(-6deg);opacity:0}}
+.ai{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center}
+.ai .box{background:var(--cream);border:2.5px solid var(--ink);border-radius:28px;padding:26px;box-shadow:7px 7px 0 var(--ink)}
+textarea,.fld{width:100%;border:2.5px solid var(--ink);border-radius:14px;padding:12px;background:#fff;font:600 17px 'Bricolage Grotesque';color:var(--ink);min-height:48px}
+.fl{display:grid;gap:10px;margin-top:14px}
+.fld{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.fld span.b{font:800 11px 'Bricolage Grotesque';background:var(--gold);border:2px solid var(--ink);border-radius:9999px;padding:1px 9px;opacity:0;transition:.3s}
+.fld.on span.b{opacity:1}
+.orange{background:var(--orange);border-block:3px solid var(--ink)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.nums .big{font-size:clamp(80px,13vw,190px);display:block}
+.cta{background:var(--forest);color:var(--cream);text-align:center;border-top:3px solid var(--ink)}
+.cta h2{margin-bottom:28px}.cta .btn{margin:6px}
+footer{padding:18px;text-align:center;font-weight:600;background:var(--ink);color:var(--cream);font-size:14px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,120px);background:var(--ink);color:var(--cream);padding:13px 22px;border-radius:9999px;font-weight:800;transition:.3s;z-index:9;border:2px solid var(--gold)}
+.toast.show{transform:translate(-50%,0)}
+@media(max-width:860px){.hero,.ai,.moves,.feed,.nums{grid-template-columns:1fr}.stack{height:470px}.mv{transform:none!important}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav><div class="logo"><i></i>FoodLoop</div><a class="btn sm" href="#feed">NGO login</a></nav>
+
+<header class="hero">
+  <div>
+    <h1>Don't bin it. <em>Loop</em> <span>it.</span></h1>
+    <p>Bakeries and restaurants post leftover food. Nearby NGOs grab it before the clock runs out.</p>
+    <a class="btn" href="#ai">List food</a> <a class="btn g" href="#feed">Find food</a>
+  </div>
+  <div class="stack">
+    <div class="sticker">20 meals saved today</div>
+    <div class="tc t1"><h3>Sunrise bread</h3><small>20 meals · 1.2 km</small><br><span class="cd" data-min="185">–</span></div>
+    <div class="tc t2"><h3>Biryani boxes</h3><small>12 boxes · 3 km</small><br><span class="cd amber" data-min="42">–</span></div>
+    <div class="tc t3"><h3>Sandwiches</h3><small>8 platters · 0.8 km</small><br><span class="cd red" data-min="9">–</span></div>
+  </div>
+</header>
+
+<div class="mq" aria-hidden="true"><div>
+<span>20 meals <b>✺</b> Sunrise Bakery <b>✺</b> Reserved by Hope NGO <b>✺</b> 12 biryani boxes <b>✺</b> Collected in 14 min <b>✺</b> 30 roti packs <b>✺</b> City Dhaba <b>✺</b> </span>
+<span>20 meals <b>✺</b> Sunrise Bakery <b>✺</b> Reserved by Hope NGO <b>✺</b> 12 biryani boxes <b>✺</b> Collected in 14 min <b>✺</b> 30 roti packs <b>✺</b> City Dhaba <b>✺</b> </span></div></div>
+
+<section class="sage"><div class="in">
+  <h2>Three moves.<br>Zero waste.</h2>
+  <div class="moves">
+    <div class="mv"><div class="n">1</div><div><h3>List</h3><p>Type one line. AI fills the form and suggests a safe deadline.</p></div></div>
+    <div class="mv"><div class="n">2</div><div><h3>Reserve</h3><p>NGOs take all or part. The quantity locks so nobody double-books.</p></div></div>
+    <div class="mv"><div class="n">3</div><div><h3>Collect</h3><p>Show the pickup code. Food nobody claims expires by itself.</p></div></div>
+  </div>
+</div></section>
+
+<section id="feed"><div class="in">
+  <h2>Hungry people.<br>Ticking clocks.</h2>
+  <div class="feed">
+    <div class="fc"><span class="chip" style="background:var(--urgent)">Available</span><h3>Sandwiches</h3>
+      <p>Sunrise Bakery · 8 platters · <span class="cd red" data-min="9">–</span></p>
+      <div class="bar"><i style="width:100%"></i></div>
+      <button class="btn o rs" data-take="8">Reserve all 8</button><span class="stamp">Reserved</span></div>
+    <div class="fc"><span class="chip" style="background:var(--avail)">Available</span><h3>Fresh meals</h3>
+      <p>Sunrise Bakery · 20 meals · <span class="cd" data-min="185">–</span></p>
+      <label>Take <b class="qv">20</b> of 20<input type="range" min="1" max="20" value="20" class="q"></label>
+      <div class="bar"><i class="qb" style="width:100%"></i></div>
+      <button class="btn rs" data-take="q">Reserve</button><span class="stamp">Reserved</span></div>
+    <div class="fc"><span class="chip" style="background:var(--avail)">Available</span><h3>Roti packs</h3>
+      <p>City Dhaba · 30 packs · <span class="cd" data-min="320">–</span></p>
+      <div class="bar"><i style="width:70%"></i></div>
+      <button class="btn g rs" data-take="30">Reserve all 30</button><span class="stamp">Reserved</span></div>
+  </div>
+</div></section>
+
+<section class="sage" id="ai"><div class="in ai">
+  <div><h2 style="margin-bottom:18px">One line.<br>Done.</h2><p style="font-size:20px;max-width:420px">Donors type what they have. AI fills the form. The donor always checks it before posting.</p></div>
+  <div class="box">
+    <textarea id="t" rows="2">20 meals, baked this morning</textarea>
+    <p style="margin-top:12px"><button class="btn o" id="go">Smart fill</button></p>
+    <div class="fl" id="fl">
+      <div class="fld"><span>Fresh baked meals</span><span class="b">AI suggested</span></div>
+      <div class="fld"><span>20 meals</span><span class="b">AI suggested</span></div>
+      <div class="fld"><span>Gluten, dairy</span><span class="b">AI suggested</span></div>
+      <div class="fld"><span>Collect before 6:00 PM</span><span class="b">AI estimate</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="orange"><div class="in">
+  <h2>The loop so far</h2>
+  <div class="nums">
+    <div><span class="big" data-n="1240">0</span>meals rescued</div>
+    <div><span class="big" data-n="46">0</span>donors</div>
+    <div><span class="big" data-n="18">0</span>NGOs</div>
+  </div>
+</div></section>
+
+<section class="cta"><div class="in">
+  <h2>Close the loop.</h2>
+  <a class="btn" href="#">Join as donor</a><a class="btn w" href="#">Join as NGO</a>
+</div></section>
+<footer>FoodLoop · hackathon design preview</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $$=s=>[...document.querySelectorAll(s)];
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
+const st=Date.now();$$('.cd').forEach(c=>c.dataset.e=st+ +c.dataset.min*60000);
+function tick(){$$('.cd').forEach(c=>{const s=Math.max(0,Math.floor((c.dataset.e-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+c.textContent=(h?`${h}h ${m}m`:`${m}m ${String(x).padStart(2,'0')}s`)+' left';
+c.classList.toggle('amber',s<3600&&s>=900);c.classList.toggle('red',s<900)})}
+tick();setInterval(tick,1000);
+$$('.fc').forEach(c=>{const q=c.querySelector('.q');if(q)q.oninput=()=>{c.querySelector('.qv').textContent=q.value;c.querySelector('.qb').style.width=(q.value/20*100)+'%'}});
+$$('[data-take]').forEach(b=>b.onclick=()=>{const c=b.closest('.fc'),q=c.querySelector('.q');
+c.classList.add('done');c.querySelector('.chip').textContent='Reserved';c.querySelector('.chip').style.background='var(--res)';
+toast('Reserved '+(b.dataset.take==='q'?q.value:b.dataset.take)+'. Pickup code 4821')});
+document.getElementById('go').onclick=()=>{$$('#fl .fld').forEach((f,i)=>{f.classList.remove('on');setTimeout(()=>f.classList.add('on'),250*(i+1))});toast('AI filled it. Review before posting')};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const n=+e.target.dataset.n;let i=0;const r=setInterval(()=>{i+=Math.ceil(n/50);if(i>=n){i=n;clearInterval(r)}e.target.textContent=i.toLocaleString()},28)}));
+$$('[data-n]').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  role          String         // DONOR | NGO
+  name          String
+  businessType  String?        // bakery, restaurant, shop (donor) or charity type (ngo)
+  email         String         @unique
+  passwordHash  String
+  phone         String?
+  address       String?
+  lat           Float?
+  lng           Float?
+  createdAt     DateTime       @default(now())
+  listings      Listing[]      @relation("DonorListings")
+  reservations  Reservation[]  @relation("NgoReservations")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Listing {
+  id                String        @id @default(cuid())
+  donorId           String
+  donor             User          @relation("DonorListings", fields: [donorId], references: [id])
+  title             String
+  description       String        @default("")
+  category          String        @default("other")   // cooked | bakery | packaged | produce | other
+  allergens         String        @default("[]")      // JSON array as string
+  unit              String        @default("meals")
+  quantityTotal     Int
+  quantityAvailable Int
+  pickupAddress     String
+  lat               Float?
+  lng               Float?
+  deadline          DateTime
+  status            String        @default("AVAILABLE") // AVAILABLE | RESERVED | COLLECTED | EXPIRED | CANCELLED
+  safetyNote        String?
+  aiSuggested       Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  reservations      Reservation[]
+
+  @@index([status, deadline])
+  @@index([status, deadline, category])
+  @@map("listings")
+}
+
+model Reservation {
+  id             String    @id @default(cuid())
+  listingId      String
+  listing        Listing   @relation(fields: [listingId], references: [id])
+  ngoId          String
+  ngo            User      @relation("NgoReservations", fields: [ngoId], references: [id])
+  quantity       Int
+  pickupCode     String
+  status         String    @default("RESERVED") // RESERVED | COLLECTED | CANCELLED | EXPIRED
+  reservedAt     DateTime  @default(now())
+  collectedAt    DateTime?
+  reminderSentAt DateTime?
+
+  @@index([status, reminderSentAt])
+  @@map("reservations")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  type      String   @default("info") // reserved | collected | expired | cancelled | info
+  listingId String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}

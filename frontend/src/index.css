@@ -1,0 +1,286 @@
+@import "leaflet/dist/leaflet.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #2b3022;
+  --cream: #fff4ec;
+  --peach: #f6e6d9;
+  --forest: #2F5D3A;
+  --sage: #DCE8C6;
+  --orange: #FF7A3D;
+  --gold: #FFC93C;
+  --avail: #4C8C3A;
+  --res: #2F7F86;
+  --urgent: #C4452D;
+  --soon: #E39A1F;
+
+  --surface-bg: #fff4ec;
+  --surface-card: #fff4ec;
+  --surface-input: #ffffff;
+  --surface-sage: #DCE8C6;
+  --surface-peach: #f6e6d9;
+  --text-main: #2b3022;
+  --text-muted: #545b47;
+  --border-ink: #2b3022;
+  --shadow-ink: #2b3022;
+}
+
+.dark {
+  --surface-bg: #151811;
+  --surface-card: #1f2419;
+  --surface-input: #141810;
+  --surface-sage: #222c1c;
+  --surface-peach: #29261f;
+  --text-main: #fff4ec;
+  --text-muted: #c6c1b3;
+  --border-ink: #e8dfd3;
+  --shadow-ink: #080a06;
+}
+
+@layer base {
+  body {
+    background-color: var(--surface-bg);
+    color: var(--text-main);
+    font-family: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--border-ink);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .fl-heading {
+    font-family: "Anton", Impact, sans-serif;
+    font-weight: 400;
+    line-height: 0.95;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+  }
+
+  .fl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-weight: 800;
+    border: 2.5px solid var(--border-ink);
+    border-radius: 9999px;
+    padding: 0.65rem 1.4rem;
+    background-color: var(--gold);
+    color: #2b3022;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 var(--shadow-ink);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    text-decoration: none;
+  }
+
+  .fl-btn:hover:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--shadow-ink);
+  }
+
+  .fl-btn:active:not(:disabled) {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--shadow-ink);
+  }
+
+  .fl-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .fl-btn-forest {
+    background-color: var(--forest);
+    color: var(--cream);
+  }
+
+  .fl-btn-orange {
+    background-color: var(--orange);
+    color: #2b3022;
+  }
+
+  .fl-btn-cream {
+    background-color: var(--surface-card);
+    color: var(--text-main);
+  }
+
+  .fl-btn-sm {
+    padding: 0.45rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  .fl-card {
+    background-color: var(--surface-card);
+    border: 2.5px solid var(--border-ink);
+    border-radius: 26px;
+    box-shadow: 6px 6px 0 var(--shadow-ink);
+  }
+
+  .fl-box {
+    background-color: var(--surface-card);
+    border: 2.5px solid var(--border-ink);
+    border-radius: 28px;
+    box-shadow: 7px 7px 0 var(--shadow-ink);
+  }
+
+  .fl-input {
+    width: 100%;
+    border: 2.5px solid var(--border-ink);
+    border-radius: 14px;
+    padding: 0.65rem 0.9rem;
+    background-color: var(--surface-input);
+    color: var(--text-main);
+    font-weight: 600;
+    transition: box-shadow 0.12s ease;
+  }
+
+  .fl-input:focus {
+    outline: none;
+    box-shadow: 3px 3px 0 var(--shadow-ink);
+  }
+
+  .fl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 800;
+    font-size: 0.75rem;
+    border-radius: 9999px;
+    padding: 0.2rem 0.75rem;
+    border: 2px solid var(--border-ink);
+  }
+
+  .fl-cd {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 800;
+    font-size: 0.8rem;
+    border: 2px solid var(--border-ink);
+    border-radius: 9999px;
+    padding: 0.15rem 0.75rem;
+    background-color: var(--surface-card);
+    color: var(--text-main);
+  }
+
+  .fl-cd-amber {
+    background-color: var(--soon);
+    color: #2b3022;
+  }
+
+  .fl-cd-red {
+    background-color: var(--urgent);
+    color: #ffffff;
+    animation: fl-pulse 1s ease-in-out infinite;
+  }
+
+  .fl-bar {
+    height: 12px;
+    border: 2px solid var(--border-ink);
+    border-radius: 9px;
+    overflow: hidden;
+    background-color: var(--surface-peach);
+  }
+
+  .fl-bar-fill {
+    display: block;
+    height: 100%;
+    background-color: var(--avail);
+    transition: width 0.2s ease;
+  }
+
+  .fl-logo-ring {
+    width: 30px;
+    height: 30px;
+    border: 5px solid var(--forest);
+    border-right-color: var(--orange);
+    border-radius: 50%;
+    display: inline-block;
+    animation: fl-spin 6s linear infinite;
+    flex-shrink: 0;
+  }
+
+  .fl-marquee-track {
+    display: flex;
+    width: max-content;
+    white-space: nowrap;
+    font-family: "Anton", Impact, sans-serif;
+    font-size: 30px;
+    line-height: 1.1;
+    text-transform: uppercase;
+    will-change: transform;
+    animation: fl-marquee 28s linear infinite;
+  }
+
+  .fl-marquee-track:hover {
+    animation-play-state: paused;
+  }
+
+  .fl-stamp {
+    display: inline-block;
+    font-family: "Anton", Impact, sans-serif;
+    font-size: 36px;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--res);
+    border: 4px solid var(--res);
+    border-radius: 14px;
+    padding: 4px 14px;
+    transform: rotate(-6deg);
+    animation: fl-pop 0.4s ease-out both;
+  }
+}
+
+@keyframes fl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fl-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fl-pulse {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes fl-pop {
+  from {
+    transform: scale(2.2) rotate(-6deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(-6deg);
+    opacity: 1;
+  }
+}
+
+.leaflet-container {
+  font-family: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
