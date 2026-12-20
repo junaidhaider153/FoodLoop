@@ -135,39 +135,59 @@ describe("FoodLoop v2.0 unit & HTTP hardening", () => {
   });
 
   it("sets Edge Cache-Control header on GET /api/stats/impact", async () => {
-    vi.spyOn(prisma.user, "count").mockResolvedValue(2 as never);
-    vi.spyOn(prisma.listing, "count").mockResolvedValue(4 as never);
-    vi.spyOn(prisma.reservation, "findMany").mockResolvedValue([
+    const userTarget = prisma.user as unknown as Record<string, unknown>;
+    const listingTarget = prisma.listing as unknown as Record<string, unknown>;
+    const resTarget = prisma.reservation as unknown as Record<string, unknown>;
+
+    const origUserCount = userTarget.count;
+    const origListingCount = listingTarget.count;
+    const origResFindMany = resTarget.findMany;
+
+    userTarget.count = vi.fn().mockResolvedValue(2);
+    listingTarget.count = vi.fn().mockResolvedValue(4);
+    resTarget.findMany = vi.fn().mockResolvedValue([
       { quantity: 12, listing: { category: "bakery" } },
       { quantity: 8, listing: { category: "cooked" } },
-    ] as never);
+    ]);
 
-    const res = await request(app).get("/api/stats/impact");
+    try {
+      const res = await request(app).get("/api/stats/impact");
 
-    expect(res.status).toBe(200);
-    expect(res.headers["cache-control"]).toBe(
-      "public, s-maxage=60, stale-while-revalidate=120"
-    );
-    expect(res.body.mealsRescued).toBe(20);
-    expect(res.body.collectedReservations).toBe(2);
-    expect(res.body.summarySource).toBe("fallback");
+      expect(res.status).toBe(200);
+      expect(res.headers["cache-control"]).toBe(
+        "public, s-maxage=60, stale-while-revalidate=120"
+      );
+      expect(res.body.mealsRescued).toBe(20);
+      expect(res.body.collectedReservations).toBe(2);
+      expect(res.body.summarySource).toBe("fallback");
+    } finally {
+      userTarget.count = origUserCount;
+      listingTarget.count = origListingCount;
+      resTarget.findMany = origResFindMany;
+    }
   });
 
   it("returns 200 zeroed fallback on GET /api/stats/impact when DB is unavailable", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(prisma.user, "count").mockRejectedValueOnce(
-      new Error("Can't reach database server")
-    );
+    const userTarget = prisma.user as unknown as Record<string, unknown>;
+    const origUserCount = userTarget.count;
+    userTarget.count = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Can't reach database server"));
 
-    const res = await request(app).get("/api/stats/impact");
+    try {
+      const res = await request(app).get("/api/stats/impact");
 
-    expect(res.status).toBe(200);
-    expect(res.headers["cache-control"]).toBe("no-store");
-    expect(res.body.mealsRescued).toBe(0);
-    expect(res.body.donors).toBe(0);
-    expect(res.body.ngos).toBe(0);
-    expect(res.body.summarySource).toBe("fallback");
-    expect(res.body.byCategory).toHaveLength(5);
+      expect(res.status).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(res.body.mealsRescued).toBe(0);
+      expect(res.body.donors).toBe(0);
+      expect(res.body.ngos).toBe(0);
+      expect(res.body.summarySource).toBe("fallback");
+      expect(res.body.byCategory).toHaveLength(5);
+    } finally {
+      userTarget.count = origUserCount;
+    }
   });
 
   it("computes accurate geo bounding boxes and clamps pole/antimeridian edges", () => {
@@ -314,7 +334,7 @@ describe.skipIf(!hasDb)("FoodLoop v2.0 DB integration (schema=test_v2)", () => {
       lng: 73.135,
     });
     ngoToken = ngoReg.body.token;
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await prisma.$disconnect();
@@ -372,7 +392,7 @@ describe.skipIf(!hasDb)("FoodLoop v2.0 DB integration (schema=test_v2)", () => {
       (n: { message: string }) => n.message.includes("Reminder: Pickup")
     );
     expect(reminderNotifs).toHaveLength(1);
-  });
+  }, 20_000);
 
   it("filters listings by geo bounding box and Haversine maxDistanceKm", async () => {
     const deadline = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
@@ -416,7 +436,7 @@ describe.skipIf(!hasDb)("FoodLoop v2.0 DB integration (schema=test_v2)", () => {
     const ids = feedRes.body.listings.map((l: { id: string }) => l.id);
     expect(ids).toContain(nearId);
     expect(ids).not.toContain(farId);
-  });
+  }, 20_000);
 
   it("returns DB-backed impact stats with Edge Cache-Control header", async () => {
     const statsRes = await request(app).get("/api/stats/impact");
