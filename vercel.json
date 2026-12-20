@@ -1,7 +1,13 @@
 {
   "version": 2,
-  "buildCommand": "npm run prisma:generate -w backend && npm run build -w frontend",
+  "buildCommand": "npm run prisma:generate -w backend && npm run build",
   "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 10,
+      "includeFiles": "node_modules/.prisma/client/**"
+    }
+  },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/(.*)", "destination": "/index.html" }

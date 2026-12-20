@@ -7,6 +7,7 @@
     "frontend"
   ],
   "scripts": {
+    "postinstall": "npm run prisma:generate -w backend",
     "setup": "npm install && npm run prisma:generate -w backend && npm run db:push -w backend && npm run supabase:sql -w backend && npm run seed",
     "dev": "concurrently -n \"API,WEB\" -c \"green,cyan\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "seed": "npm run seed -w backend",
