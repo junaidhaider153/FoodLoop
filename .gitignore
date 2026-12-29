@@ -13,3 +13,5 @@ Thumbs.db
 *.tsbuildinfo
 tmp/
 uploads/
+test-results/
+playwright-report/

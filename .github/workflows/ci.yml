@@ -78,3 +78,7 @@ jobs:
           pnpm run test:concurrency
       - name: Build
         run: pnpm run build
+      - name: Install Playwright Chromium & Run E2E Suite (Gate G2)
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm run test:e2e
