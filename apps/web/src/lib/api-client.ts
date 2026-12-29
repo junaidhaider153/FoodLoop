@@ -201,7 +201,9 @@ export interface ReservationDetailDto {
   status: ReservationStatus;
   allocationReleased: boolean;
   holdExpiresAt: string | null;
+  donorReportedQuantity: string | null;
   donorConfirmedHandoverAt: string | null;
+  recipientConfirmedReceiptAt: string | null;
   collectorName: string | null;
   collectorPhone: string | null;
   decisionBy: string | null;
@@ -270,6 +272,30 @@ export interface NotificationDto {
 
 export interface NotificationInboxResponse extends PaginatedResponse<NotificationDto> {
   unreadCount: number;
+}
+
+export interface PickupPassDto {
+  reservationId: string;
+  qrToken: string;
+  fallbackPin: string;
+  expiresAt: string;
+}
+
+export interface ConfirmCollectionResponseDto {
+  id: string;
+  status: ReservationStatus;
+  donorReportedQuantity: string | null;
+  donorConfirmedHandoverAt: string | null;
+  recipientConfirmedReceiptAt: string | null;
+  collectedQuantity: string;
+  uncollectedRemainder?: string;
+  uncollectedExpired?: boolean;
+}
+
+export interface OpenDisputeResponseDto {
+  id: string;
+  status: ReservationStatus;
+  reason: string;
 }
 
 // Access token kept strictly in memory (TDD §7; never persisted to localStorage)
@@ -721,5 +747,39 @@ export const apiClient = {
     userAgent?: string;
   }): Promise<{ id: string; endpoint: string; createdAt: string }> {
     return apiFetch("/push-subscriptions", { method: "POST", body });
+  },
+
+  // --- Delegated Pickup Pass, Two-Party Handover & Disputes ---
+  issuePickupPass(reservationId: string): Promise<PickupPassDto> {
+    return apiFetch(`/reservations/${reservationId}/pickup-pass`, { method: "POST" });
+  },
+
+  confirmCollection(
+    reservationId: string,
+    body: {
+      qrToken?: string;
+      fallbackPin?: string;
+      actualQuantity: number;
+      notes?: string;
+    }
+  ): Promise<ConfirmCollectionResponseDto> {
+    return apiFetch(`/reservations/${reservationId}/collection/confirm`, {
+      method: "POST",
+      body,
+    });
+  },
+
+  openDispute(
+    reservationId: string,
+    body: {
+      reason: string;
+      observedQuantity?: number;
+      evidenceObjectKey?: string;
+    }
+  ): Promise<OpenDisputeResponseDto> {
+    return apiFetch(`/reservations/${reservationId}/disputes`, {
+      method: "POST",
+      body,
+    });
   },
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { canCancelReservation } from "@foodloop/contracts";
 import { useAuth } from "@/hooks/use-auth";
@@ -45,12 +46,12 @@ export default function DonorRequestsPage() {
             const busy = res.busyId === item.id;
             const cancellable = canCancelReservation(item.status, item.donorConfirmedHandoverAt);
             return (
-              <article key={item.id} className="space-y-2 border p-3">
+              <article key={item.id} data-testid={`donor-request-${item.id}`} className="space-y-2 border p-3">
                 <header className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-semibold">
                     {item.donationTitle} — {item.requestedQuantity} {item.quantityUnit}
                   </h2>
-                  <span className="text-xs">{item.status}</span>
+                  <span data-testid={`reservation-status-${item.id}`} className="text-xs">{item.status}</span>
                 </header>
                 <p className="text-xs">
                   Recipient Organization: <strong>{item.recipientDisplayName}</strong>
@@ -69,6 +70,7 @@ export default function DonorRequestsPage() {
                       <button
                         type="button"
                         disabled={busy}
+                        data-testid={`accept-reservation-${item.id}`}
                         onClick={() => void res.accept(item.id)}
                         className="border px-2 py-1 text-xs font-medium"
                       >
@@ -97,11 +99,24 @@ export default function DonorRequestsPage() {
                     <button
                       type="button"
                       disabled={busy}
+                      data-testid={`ready-reservation-${item.id}`}
                       onClick={() => void res.markReady(item.id)}
                       className="border px-2 py-1 text-xs font-medium"
                     >
                       Mark Ready for Pickup
                     </button>
+                  )}
+                  {(item.status === "ACCEPTED" ||
+                    item.status === "READY_FOR_PICKUP" ||
+                    item.status === "COMPLETED" ||
+                    item.status === "DISPUTED") && (
+                    <Link
+                      href={`/donor/handover/${item.id}`}
+                      data-testid={`open-handover-${item.id}`}
+                      className="border px-2 py-1 text-xs font-medium"
+                    >
+                      {item.donorConfirmedHandoverAt ? "Handover Details" : "Confirm Handover (PIN)"}
+                    </Link>
                   )}
                   {cancellable && item.status !== "REQUESTED" && (
                     <button

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { canCancelReservation } from "@foodloop/contracts";
 import { useAuth } from "@/hooks/use-auth";
@@ -115,12 +116,12 @@ export default function NgoReservationsPage() {
           {res.items.map((item) => {
             const cancellable = canCancelReservation(item.status, item.donorConfirmedHandoverAt);
             return (
-              <article key={item.id} className="space-y-2 border p-3">
+              <article key={item.id} data-testid={`ngo-reservation-${item.id}`} className="space-y-2 border p-3">
                 <header className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="font-semibold">
                     {item.donationTitle} — {item.requestedQuantity} {item.quantityUnit}
                   </h2>
-                  <span className="text-xs">{item.status}</span>
+                  <span data-testid={`reservation-status-${item.id}`} className="text-xs">{item.status}</span>
                 </header>
                 <p className="text-xs">
                   Food Donor: <strong>{item.donorDisplayName}</strong> · Area:{" "}
@@ -143,16 +144,33 @@ export default function NgoReservationsPage() {
                     Hold expires: {new Date(item.holdExpiresAt).toLocaleString()}
                   </p>
                 )}
-                {cancellable && (
-                  <button
-                    type="button"
-                    disabled={res.busyId === item.id}
-                    onClick={() => void res.cancel(item.id, "Cancelled by recipient organization")}
-                    className="border px-2 py-1 text-xs"
-                  >
-                    Cancel Reservation
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(item.status === "ACCEPTED" ||
+                    item.status === "READY_FOR_PICKUP" ||
+                    item.status === "COMPLETED" ||
+                    item.status === "DISPUTED") && (
+                    <Link
+                      href={`/ngo/reservations/${item.id}/pass`}
+                      data-testid={`open-pass-${item.id}`}
+                      className="border px-2 py-1 text-xs font-medium"
+                    >
+                      {item.donorConfirmedHandoverAt
+                        ? "Confirm Receipt / Details"
+                        : "Pickup Pass (QR + PIN)"}
+                    </Link>
+                  )}
+                  {cancellable && (
+                    <button
+                      type="button"
+                      disabled={res.busyId === item.id}
+                      data-testid={`cancel-reservation-${item.id}`}
+                      onClick={() => void res.cancel(item.id, "Cancelled by recipient organization")}
+                      className="border px-2 py-1 text-xs"
+                    >
+                      Cancel Reservation
+                    </button>
+                  )}
+                </div>
               </article>
             );
           })}

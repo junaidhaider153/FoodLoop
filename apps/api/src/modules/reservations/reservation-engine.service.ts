@@ -33,7 +33,9 @@ export interface ReservationRecord {
   status: ReservationStatus;
   allocationReleased: boolean;
   holdExpiresAt: string | null;
+  donorReportedQuantity: string | null;
   donorConfirmedHandoverAt: string | null;
+  recipientConfirmedReceiptAt: string | null;
   collectorName: string | null;
   collectorPhone: string | null;
   decisionBy: string | null;
@@ -138,7 +140,9 @@ interface RawReservationRow {
   status: ReservationStatus;
   allocation_released: boolean;
   hold_expires_at: Date | string | null;
+  donor_reported_quantity?: string | null;
   donor_confirmed_handover_at: Date | string | null;
+  recipient_confirmed_receipt_at?: Date | string | null;
   collector_name: string | null;
   collector_phone: string | null;
   decision_by: string | null;
@@ -187,7 +191,9 @@ function mapReservationRow(row: RawReservationRow): ReservationRecord {
     status: row.status,
     allocationReleased: row.allocation_released,
     holdExpiresAt: toIso(row.hold_expires_at),
+    donorReportedQuantity: row.donor_reported_quantity ?? null,
     donorConfirmedHandoverAt: toIso(row.donor_confirmed_handover_at),
+    recipientConfirmedReceiptAt: toIso(row.recipient_confirmed_receipt_at ?? null),
     collectorName: row.collector_name,
     collectorPhone: row.collector_phone,
     decisionBy: row.decision_by,
