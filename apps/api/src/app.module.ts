@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { AdminModule } from "./modules/admin/admin.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { EmailModule } from "./modules/email/email.module.js";
@@ -18,6 +19,7 @@ import { VerificationModule } from "./modules/verification/verification.module.j
     AuthModule,
     OrganizationsModule,
     VerificationModule,
+    AdminModule,
     ReservationsModule,
   ],
   controllers: [HealthController],

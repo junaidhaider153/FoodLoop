@@ -189,8 +189,10 @@ export const AdminVerifyOrganizationBodySchema = z
     reason: z.string().trim().min(5).max(500),
     nactaProscribedListChecked: z.boolean(),
     pccQrOrPortalChecked: z.boolean().optional(),
+    documentAuthenticityReviewed: z.boolean().optional(),
     verificationExpiresAt: z.string().datetime().optional(),
   })
+  .strict()
   .refine((d) => d.decision !== "APPROVED" || d.nactaProscribedListChecked === true, {
     message: "NACTA proscribed-list check is mandatory before approving an organization",
     path: ["nactaProscribedListChecked"],
