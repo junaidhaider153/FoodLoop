@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { evaluatePfaShelfLife } from "./compliance.js";
 import {
+  DocumentTypeSchema,
   ErrorCodeSchema,
   FoodCategoryIdSchema,
   OrganizationTypeSchema,
@@ -26,26 +27,69 @@ export const PositiveDecimalStringSchema = z
     { message: "Quantity must be 0.001 to 100,000 with at most 3 decimals" }
   );
 
-export const CreateOrganizationBodySchema = z.object({
-  type: OrganizationTypeSchema,
-  legalName: z.string().trim().min(2).max(160),
-  displayName: z.string().trim().min(2).max(120),
-  regionPackId: z.string().trim().default("pk-punjab"),
-  pfaLicenseNumber: z.string().trim().max(80).optional(),
-  pccRegistrationNumber: z.string().trim().max(80).optional(),
-  secondaryRegistrationNo: z.string().trim().max(80).optional(),
-  contactPhone: z.string().trim().min(7).max(24),
-  contactEmail: z.string().email(),
-  primaryLocation: z.object({
-    label: z.string().trim().min(2).max(80).default("Primary Branch"),
-    city: z.string().trim().min(2).max(80),
-    areaPublicLabel: z.string().trim().min(2).max(120),
-    exactAddress: z.string().trim().min(5).max(300),
-    pickupInstructions: z.string().trim().max(300).optional(),
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-  }),
-});
+export const CreateOrganizationBodySchema = z
+  .object({
+    type: OrganizationTypeSchema,
+    legalName: z.string().trim().min(2).max(160),
+    displayName: z.string().trim().min(2).max(120),
+    regionPackId: z.string().trim().default("pk-punjab"),
+    pfaLicenseNumber: z.string().trim().max(80).optional(),
+    pccRegistrationNumber: z.string().trim().max(80).optional(),
+    secondaryRegistrationNo: z.string().trim().max(80).optional(),
+    contactPhone: z.string().trim().min(7).max(24),
+    contactEmail: z.string().email(),
+    primaryLocation: z
+      .object({
+        label: z.string().trim().min(2).max(80).default("Primary Branch"),
+        city: z.string().trim().min(2).max(80),
+        areaPublicLabel: z.string().trim().min(2).max(120),
+        exactAddress: z.string().trim().min(5).max(300),
+        pickupInstructions: z.string().trim().max(300).optional(),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const UpdateOrganizationBodySchema = z
+  .object({
+    legalName: z.string().trim().min(2).max(160).optional(),
+    displayName: z.string().trim().min(2).max(120).optional(),
+    pfaLicenseNumber: z.string().trim().max(80).nullable().optional(),
+    pccRegistrationNumber: z.string().trim().max(80).nullable().optional(),
+    secondaryRegistrationNo: z.string().trim().max(80).nullable().optional(),
+    contactPhone: z.string().trim().min(7).max(24).optional(),
+    contactEmail: z.string().email().optional(),
+    autoAcceptVerifiedNgos: z.boolean().optional(),
+    primaryLocation: z
+      .object({
+        label: z.string().trim().min(2).max(80).optional(),
+        city: z.string().trim().min(2).max(80).optional(),
+        areaPublicLabel: z.string().trim().min(2).max(120).optional(),
+        exactAddress: z.string().trim().min(5).max(300).optional(),
+        pickupInstructions: z.string().trim().max(300).nullable().optional(),
+        lat: z.number().min(-90).max(90).optional(),
+        lng: z.number().min(-180).max(180).optional(),
+      })
+      .strict()
+      .refine((loc) => (loc.lat === undefined) === (loc.lng === undefined), {
+        message: "lat and lng must be provided together",
+      })
+      .optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "At least one updatable field must be provided",
+  });
+
+export const UploadVerificationDocumentFieldsSchema = z
+  .object({
+    docType: DocumentTypeSchema,
+    issueDate: z.string().datetime().optional(),
+    expiresAt: z.string().datetime().optional(),
+  })
+  .strict();
 
 export const CreateDonationBodySchema = z
   .object({

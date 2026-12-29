@@ -4,8 +4,10 @@ import { HealthController } from "./health/health.controller.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { EmailModule } from "./modules/email/email.module.js";
+import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { ReservationsModule } from "./modules/reservations/reservations.module.js";
 import { StorageModule } from "./modules/storage/storage.module.js";
+import { VerificationModule } from "./modules/verification/verification.module.js";
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { StorageModule } from "./modules/storage/storage.module.js";
     EmailModule,
     StorageModule,
     AuthModule,
+    OrganizationsModule,
+    VerificationModule,
     ReservationsModule,
   ],
   controllers: [HealthController],

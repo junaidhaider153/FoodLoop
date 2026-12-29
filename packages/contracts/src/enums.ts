@@ -61,6 +61,16 @@ export const FoodCategoryIdSchema = z.enum([
 ]);
 export type FoodCategoryId = z.infer<typeof FoodCategoryIdSchema>;
 
+export const DocumentTypeSchema = z.enum([
+  "PFA_LICENSE",
+  "PCC_CERTIFICATE",
+  "SECP_OR_SOCIETY_REG",
+  "BUSINESS_TAX_NTN",
+  "REPRESENTATIVE_ID",
+  "OTHER",
+]);
+export type DocumentType = z.infer<typeof DocumentTypeSchema>;
+
 export const ErrorCodeSchema = z.enum([
   "VALIDATION_ERROR",
   "UNAUTHORIZED",
