@@ -25,18 +25,22 @@
     "db:migrate": "drizzle-kit migrate",
     "db:setup": "node scripts/init_db.mjs && drizzle-kit migrate && node scripts/init_db.mjs",
     "db:studio": "drizzle-kit studio",
-    "build:contracts": "pnpm --filter @foodloop/contracts build"
+    "build:contracts": "pnpm --filter @foodloop/contracts build",
+    "admin:create": "node scripts/admin-create.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@nestjs/testing": "^12.8.0",
     "@swc/core": "^1.16.32",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.11.11",
+    "@types/supertest": "^7.2.1",
     "dotenv": "^16.4.7",
     "drizzle-kit": "^0.31.0",
     "drizzle-orm": "^0.45.4",
     "eslint": "^10.17.0",
     "pg": "^8.13.1",
+    "supertest": "^7.3.2",
     "tsx": "^4.19.2",
     "typescript": "~5.9.0",
     "typescript-eslint": "^8.79.0",

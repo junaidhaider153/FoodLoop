@@ -151,3 +151,55 @@ export const AdminVerifyOrganizationBodySchema = z
     message: "NACTA proscribed-list check is mandatory before approving an organization",
     path: ["nactaProscribedListChecked"],
   });
+
+// --- Auth & User Profile Schemas (strict anti-BOPLA validation, T1.1 / T-12) ---
+
+export const LocaleSchema = z.enum(["en", "ur"]);
+export type Locale = z.infer<typeof LocaleSchema>;
+
+export const RegisterBodySchema = z
+  .object({
+    email: z.string().trim().email().max(254).transform((v) => v.toLowerCase()),
+    password: z.string().min(10).max(128),
+    fullName: z.string().trim().min(2).max(120),
+    phone: z.string().trim().min(7).max(24).optional(),
+    preferredLocale: LocaleSchema.default("en"),
+  })
+  .strict();
+
+export const LoginBodySchema = z
+  .object({
+    email: z.string().trim().email().max(254).transform((v) => v.toLowerCase()),
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+
+export const ForgotPasswordBodySchema = z
+  .object({
+    email: z.string().trim().email().max(254).transform((v) => v.toLowerCase()),
+  })
+  .strict();
+
+export const ResetPasswordBodySchema = z
+  .object({
+    token: z.string().trim().min(16).max(256),
+    newPassword: z.string().min(10).max(128),
+  })
+  .strict();
+
+export const VerifyEmailBodySchema = z
+  .object({
+    token: z.string().trim().min(16).max(256),
+  })
+  .strict();
+
+export const UpdateMeBodySchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(120).optional(),
+    phone: z.string().trim().min(7).max(24).nullable().optional(),
+    preferredLocale: LocaleSchema.optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "At least one updatable field must be provided",
+  });

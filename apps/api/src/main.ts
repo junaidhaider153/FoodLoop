@@ -3,10 +3,14 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+import { assertProductionSecretsValid } from "./common/config.js";
+import { configureApiApp } from "./configure-app.js";
 
 async function bootstrap(): Promise<void> {
+  assertProductionSecretsValid();
+
   const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix("api/v1");
+  configureApiApp(app);
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle("FoodLoop API")
