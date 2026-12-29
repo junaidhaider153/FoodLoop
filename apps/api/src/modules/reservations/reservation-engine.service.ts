@@ -91,6 +91,42 @@ export interface ExpireHoldResult {
   reservation: ReservationRecord | null;
 }
 
+export interface DeclineReservationInput {
+  donationId: string;
+  reservationId: string;
+  donorOrganizationId: string;
+  actorId: string;
+  reason?: string;
+  correlationId?: string;
+}
+
+export interface MarkReadyReservationInput {
+  donationId: string;
+  reservationId: string;
+  donorOrganizationId: string;
+  actorId: string;
+  correlationId?: string;
+}
+
+export interface ReservationDetailDto extends ReservationRecord {
+  donationTitle: string;
+  donorOrganizationId: string;
+  donorDisplayName: string;
+  recipientDisplayName: string;
+  collectionDeadline: string;
+  foodExpiryAt: string;
+  pickupLocation: {
+    city: string;
+    areaPublicLabel: string;
+    publicLat: number;
+    publicLng: number;
+    exactAddress?: string;
+    pickupInstructions?: string | null;
+    lat?: number;
+    lng?: number;
+  };
+}
+
 interface RawReservationRow {
   id: string;
   donation_id: string;
@@ -1114,5 +1150,503 @@ export class ReservationEngineService {
         reservation: updated,
       };
     });
+  }
+
+  /**
+   * Donor declines a pending REQUESTED reservation and releases committed stock once (TDD §3, T1.7).
+   * Lock order: donations (FOR UPDATE) -> reservations (FOR UPDATE).
+   */
+  async decline(input: DeclineReservationInput): Promise<ReservationRecord> {
+    const correlationId = input.correlationId ?? randomUUID();
+
+    return this.withTransaction(correlationId, async (client) => {
+      const donationRes = await client.query<{ id: string; donor_organization_id: string }>(
+        `SELECT id, donor_organization_id FROM donations WHERE id = $1 FOR UPDATE`,
+        [input.donationId]
+      );
+      const donation = donationRes.rows[0];
+      if (!donation) {
+        throw new ReservationEngineError(404, "NOT_FOUND", "Donation listing not found.", {
+          correlationId,
+        });
+      }
+      if (donation.donor_organization_id !== input.donorOrganizationId) {
+        throw new ReservationEngineError(
+          403,
+          "FORBIDDEN",
+          "Only the owning donor organization can decline reservations.",
+          { correlationId }
+        );
+      }
+
+      const resQuery = await client.query<RawReservationRow>(
+        `SELECT id, donation_id, recipient_organization_id, requested_by,
+                requested_quantity, collected_quantity, quantity_unit,
+                status, allocation_released, hold_expires_at,
+                donor_confirmed_handover_at, collector_name, collector_phone,
+                decision_by, decision_at, decision_reason, created_at, updated_at
+         FROM reservations
+         WHERE id = $1 AND donation_id = $2
+         FOR UPDATE`,
+        [input.reservationId, input.donationId]
+      );
+      const reservation = resQuery.rows[0];
+      if (!reservation) {
+        throw new ReservationEngineError(404, "NOT_FOUND", "Reservation not found.", {
+          correlationId,
+        });
+      }
+
+      let nextStatus: ReservationStatus;
+      try {
+        nextStatus = assertReservationTransition(reservation.status, "DECLINE");
+      } catch {
+        throw new ReservationEngineError(
+          409,
+          "INVALID_STATE_TRANSITION",
+          `Cannot decline reservation in status ${reservation.status}.`,
+          { correlationId }
+        );
+      }
+
+      let updatedRow = reservation;
+      if (shouldReleaseAllocation(nextStatus) && !reservation.allocation_released) {
+        await client.query(
+          `UPDATE donations
+           SET committed_quantity = committed_quantity - $2::numeric(12,3),
+               updated_at = statement_timestamp()
+           WHERE id = $1`,
+          [input.donationId, reservation.requested_quantity]
+        );
+        const updRes = await client.query<RawReservationRow>(
+          `UPDATE reservations
+           SET status = $2,
+               allocation_released = true,
+               decision_by = $3,
+               decision_at = statement_timestamp(),
+               decision_reason = $4,
+               updated_at = statement_timestamp()
+           WHERE id = $1
+           RETURNING id, donation_id, recipient_organization_id, requested_by,
+                     requested_quantity, collected_quantity, quantity_unit,
+                     status, allocation_released, hold_expires_at,
+                     donor_confirmed_handover_at, collector_name, collector_phone,
+                     decision_by, decision_at, decision_reason, created_at, updated_at`,
+          [reservation.id, nextStatus, input.actorId, input.reason ?? null]
+        );
+        updatedRow = updRes.rows[0]!;
+      }
+
+      await client.query(
+        `UPDATE collection_tokens
+         SET revoked_at = statement_timestamp()
+         WHERE reservation_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
+        [reservation.id]
+      );
+
+      const updated = mapReservationRow(updatedRow);
+
+      await client.query(
+        `INSERT INTO collection_events (
+           reservation_id, actor_id, event_type, from_status, to_status, observed_quantity, notes
+         )
+         VALUES ($1, $2, 'STATE_TRANSITION', $3, $4, $5::numeric(12,3), $6)`,
+        [
+          updated.id,
+          input.actorId,
+          reservation.status,
+          nextStatus,
+          updated.requestedQuantity,
+          input.reason ?? null,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (
+           actor_id, organization_id, action, entity_type, entity_id, correlation_id,
+           reason, before_summary, after_summary
+         )
+         VALUES ($1, $2, 'RESERVATION_DECLINED', 'reservation', $3, $4, $5, $6::jsonb, $7::jsonb)`,
+        [
+          input.actorId,
+          input.donorOrganizationId,
+          updated.id,
+          correlationId,
+          input.reason ?? null,
+          JSON.stringify({ status: reservation.status }),
+          JSON.stringify({ status: updated.status, allocationReleased: updated.allocationReleased }),
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO notifications (user_id, event_type, entity_type, entity_id, title, body)
+         VALUES ($1, 'RESERVATION_DECLINED', 'reservation', $2, 'Reservation declined', $3)`,
+        [updated.requestedBy, updated.id, input.reason ?? "The donor declined your reservation request."]
+      );
+
+      await client.query(
+        `INSERT INTO notification_outbox (event_key, channel, recipient_user_id, payload)
+         VALUES ($1, 'EMAIL', $2, $3::jsonb)
+         ON CONFLICT (event_key) DO NOTHING`,
+        [
+          `reservation_declined:${updated.id}:${updated.requestedBy}:EMAIL`,
+          updated.requestedBy,
+          JSON.stringify({
+            event: "RESERVATION_DECLINED",
+            reservationId: updated.id,
+            donationId: updated.donationId,
+            reason: input.reason ?? null,
+          }),
+        ]
+      );
+
+      return updated;
+    });
+  }
+
+  /**
+   * Donor marks an ACCEPTED reservation READY_FOR_PICKUP (T1.7).
+   * Lock order: donations (FOR UPDATE) -> reservations (FOR UPDATE).
+   */
+  async markReady(input: MarkReadyReservationInput): Promise<ReservationRecord> {
+    const correlationId = input.correlationId ?? randomUUID();
+
+    return this.withTransaction(correlationId, async (client) => {
+      const donationRes = await client.query<{
+        id: string;
+        donor_organization_id: string;
+        collection_deadline: Date | string;
+        food_expiry_at: Date | string;
+      }>(
+        `SELECT id, donor_organization_id, collection_deadline, food_expiry_at
+         FROM donations WHERE id = $1 FOR UPDATE`,
+        [input.donationId]
+      );
+      const donation = donationRes.rows[0];
+      if (!donation) {
+        throw new ReservationEngineError(404, "NOT_FOUND", "Donation listing not found.", {
+          correlationId,
+        });
+      }
+      if (donation.donor_organization_id !== input.donorOrganizationId) {
+        throw new ReservationEngineError(
+          403,
+          "FORBIDDEN",
+          "Only the owning donor organization can mark reservations ready for pickup.",
+          { correlationId }
+        );
+      }
+
+      const resQuery = await client.query<RawReservationRow>(
+        `SELECT id, donation_id, recipient_organization_id, requested_by,
+                requested_quantity, collected_quantity, quantity_unit,
+                status, allocation_released, hold_expires_at,
+                donor_confirmed_handover_at, collector_name, collector_phone,
+                decision_by, decision_at, decision_reason, created_at, updated_at
+         FROM reservations
+         WHERE id = $1 AND donation_id = $2
+         FOR UPDATE`,
+        [input.reservationId, input.donationId]
+      );
+      const reservation = resQuery.rows[0];
+      if (!reservation) {
+        throw new ReservationEngineError(404, "NOT_FOUND", "Reservation not found.", {
+          correlationId,
+        });
+      }
+
+      let nextStatus: ReservationStatus;
+      try {
+        nextStatus = assertReservationTransition(reservation.status, "MARK_READY");
+      } catch {
+        throw new ReservationEngineError(
+          409,
+          "INVALID_STATE_TRANSITION",
+          `Cannot mark reservation ready from status ${reservation.status}.`,
+          { correlationId }
+        );
+      }
+
+      const nowRes = await client.query<{ now_ts: Date | string }>(
+        `SELECT statement_timestamp() AS now_ts`
+      );
+      const nowMs = new Date(nowRes.rows[0]!.now_ts).getTime();
+      if (
+        new Date(donation.collection_deadline).getTime() <= nowMs ||
+        new Date(donation.food_expiry_at).getTime() <= nowMs
+      ) {
+        throw new ReservationEngineError(
+          409,
+          "LISTING_EXPIRED",
+          "Donation collection window has passed.",
+          { correlationId }
+        );
+      }
+
+      const updRes = await client.query<RawReservationRow>(
+        `UPDATE reservations
+         SET status = $2, updated_at = statement_timestamp()
+         WHERE id = $1
+         RETURNING id, donation_id, recipient_organization_id, requested_by,
+                   requested_quantity, collected_quantity, quantity_unit,
+                   status, allocation_released, hold_expires_at,
+                   donor_confirmed_handover_at, collector_name, collector_phone,
+                   decision_by, decision_at, decision_reason, created_at, updated_at`,
+        [reservation.id, nextStatus]
+      );
+      const updated = mapReservationRow(updRes.rows[0]!);
+
+      await client.query(
+        `INSERT INTO collection_events (
+           reservation_id, actor_id, event_type, from_status, to_status, observed_quantity
+         )
+         VALUES ($1, $2, 'STATE_TRANSITION', $3, $4, $5::numeric(12,3))`,
+        [updated.id, input.actorId, reservation.status, nextStatus, updated.requestedQuantity]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (
+           actor_id, organization_id, action, entity_type, entity_id, correlation_id,
+           before_summary, after_summary
+         )
+         VALUES ($1, $2, 'RESERVATION_READY_FOR_PICKUP', 'reservation', $3, $4, $5::jsonb, $6::jsonb)`,
+        [
+          input.actorId,
+          input.donorOrganizationId,
+          updated.id,
+          correlationId,
+          JSON.stringify({ status: reservation.status }),
+          JSON.stringify({ status: updated.status }),
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO notifications (user_id, event_type, entity_type, entity_id, title, body)
+         VALUES ($1, 'RESERVATION_READY', 'reservation', $2, 'Order ready for pickup', 'Your reserved food is packed and ready for collection.')`,
+        [updated.requestedBy, updated.id]
+      );
+
+      return updated;
+    });
+  }
+
+  async findReservationParent(
+    reservationId: string
+  ): Promise<{ donationId: string; donorOrganizationId: string; recipientOrganizationId: string } | null> {
+    const res = await this.pool.query<{
+      donation_id: string;
+      donor_organization_id: string;
+      recipient_organization_id: string;
+    }>(
+      `SELECT r.donation_id, d.donor_organization_id, r.recipient_organization_id
+       FROM reservations r
+       JOIN donations d ON d.id = r.donation_id
+       WHERE r.id = $1`,
+      [reservationId]
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    return {
+      donationId: row.donation_id,
+      donorOrganizationId: row.donor_organization_id,
+      recipientOrganizationId: row.recipient_organization_id,
+    };
+  }
+
+  async listForOrgs(params: {
+    orgIds: string[];
+    isAdmin: boolean;
+    status?: string;
+    donationId?: string;
+    page: number;
+    pageSize: number;
+  }): Promise<{ page: number; pageSize: number; total: number; items: ReservationDetailDto[] }> {
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+    let idx = 1;
+
+    if (!params.isAdmin) {
+      if (params.orgIds.length === 0) {
+        return { page: params.page, pageSize: params.pageSize, total: 0, items: [] };
+      }
+      conditions.push(
+        `(r.recipient_organization_id = ANY($${idx}::uuid[]) OR d.donor_organization_id = ANY($${idx}::uuid[]))`
+      );
+      values.push(params.orgIds);
+      idx++;
+    }
+
+    if (params.status) {
+      conditions.push(`r.status = $${idx++}`);
+      values.push(params.status);
+    }
+    if (params.donationId) {
+      conditions.push(`r.donation_id = $${idx++}`);
+      values.push(params.donationId);
+    }
+
+    const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const offset = (params.page - 1) * params.pageSize;
+
+    const countRes = await this.pool.query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total
+       FROM reservations r
+       JOIN donations d ON d.id = r.donation_id
+       ${whereSql}`,
+      values
+    );
+
+    const rowsRes = await this.pool.query<
+      RawReservationRow & {
+        donation_title: string;
+        donor_organization_id: string;
+        donor_display_name: string;
+        recipient_display_name: string;
+        collection_deadline: Date | string;
+        food_expiry_at: Date | string;
+        city: string;
+        area_public_label: string;
+        exact_address: string;
+        pickup_instructions: string | null;
+        lat: number;
+        lng: number;
+        public_lat: number;
+        public_lng: number;
+      }
+    >(
+      `SELECT r.*, d.title AS donation_title, d.donor_organization_id,
+              donor_org.display_name AS donor_display_name,
+              recip_org.display_name AS recipient_display_name,
+              d.collection_deadline, d.food_expiry_at,
+              l.city, l.area_public_label, l.exact_address, l.pickup_instructions,
+              ST_Y(l.location) AS lat, ST_X(l.location) AS lng,
+              ST_Y(l.public_location) AS public_lat, ST_X(l.public_location) AS public_lng
+       FROM reservations r
+       JOIN donations d ON d.id = r.donation_id
+       JOIN organizations donor_org ON donor_org.id = d.donor_organization_id
+       JOIN organizations recip_org ON recip_org.id = r.recipient_organization_id
+       JOIN organization_locations l ON l.id = d.pickup_location_id
+       ${whereSql}
+       ORDER BY r.created_at DESC, r.id DESC
+       LIMIT $${idx++} OFFSET $${idx}`,
+      [...values, params.pageSize, offset]
+    );
+
+    const orgSet = new Set(params.orgIds);
+    return {
+      page: params.page,
+      pageSize: params.pageSize,
+      total: countRes.rows[0]?.total ?? 0,
+      items: rowsRes.rows.map((row) => {
+        const isDonorOrAdmin = params.isAdmin || orgSet.has(row.donor_organization_id);
+        const revealExact =
+          isDonorOrAdmin || row.status === "ACCEPTED" || row.status === "READY_FOR_PICKUP";
+        return {
+          ...mapReservationRow(row),
+          donationTitle: row.donation_title,
+          donorOrganizationId: row.donor_organization_id,
+          donorDisplayName: row.donor_display_name,
+          recipientDisplayName: row.recipient_display_name,
+          collectionDeadline: toIso(row.collection_deadline)!,
+          foodExpiryAt: toIso(row.food_expiry_at)!,
+          pickupLocation: {
+            city: row.city,
+            areaPublicLabel: row.area_public_label,
+            publicLat: Number(row.public_lat),
+            publicLng: Number(row.public_lng),
+            ...(revealExact
+              ? {
+                  exactAddress: row.exact_address,
+                  pickupInstructions: row.pickup_instructions,
+                  lat: Number(row.lat),
+                  lng: Number(row.lng),
+                }
+              : {}),
+          },
+        };
+      }),
+    };
+  }
+
+  async getDetailForOrgs(params: {
+    reservationId: string;
+    orgIds: string[];
+    isAdmin: boolean;
+  }): Promise<ReservationDetailDto> {
+    const res = await this.pool.query<
+      RawReservationRow & {
+        donation_title: string;
+        donor_organization_id: string;
+        donor_display_name: string;
+        recipient_display_name: string;
+        collection_deadline: Date | string;
+        food_expiry_at: Date | string;
+        city: string;
+        area_public_label: string;
+        exact_address: string;
+        pickup_instructions: string | null;
+        lat: number;
+        lng: number;
+        public_lat: number;
+        public_lng: number;
+      }
+    >(
+      `SELECT r.*, d.title AS donation_title, d.donor_organization_id,
+              donor_org.display_name AS donor_display_name,
+              recip_org.display_name AS recipient_display_name,
+              d.collection_deadline, d.food_expiry_at,
+              l.city, l.area_public_label, l.exact_address, l.pickup_instructions,
+              ST_Y(l.location) AS lat, ST_X(l.location) AS lng,
+              ST_Y(l.public_location) AS public_lat, ST_X(l.public_location) AS public_lng
+       FROM reservations r
+       JOIN donations d ON d.id = r.donation_id
+       JOIN organizations donor_org ON donor_org.id = d.donor_organization_id
+       JOIN organizations recip_org ON recip_org.id = r.recipient_organization_id
+       JOIN organization_locations l ON l.id = d.pickup_location_id
+       WHERE r.id = $1`,
+      [params.reservationId]
+    );
+    const row = res.rows[0];
+    if (!row) {
+      throw new ReservationEngineError(404, "NOT_FOUND", "Reservation not found.");
+    }
+
+    const orgSet = new Set(params.orgIds);
+    const isDonor = orgSet.has(row.donor_organization_id);
+    const isRecipient = orgSet.has(row.recipient_organization_id);
+    if (!params.isAdmin && !isDonor && !isRecipient) {
+      throw new ReservationEngineError(
+        403,
+        "FORBIDDEN",
+        "You do not have permission to view this reservation."
+      );
+    }
+
+    const revealExact =
+      params.isAdmin || isDonor || row.status === "ACCEPTED" || row.status === "READY_FOR_PICKUP";
+
+    return {
+      ...mapReservationRow(row),
+      donationTitle: row.donation_title,
+      donorOrganizationId: row.donor_organization_id,
+      donorDisplayName: row.donor_display_name,
+      recipientDisplayName: row.recipient_display_name,
+      collectionDeadline: toIso(row.collection_deadline)!,
+      foodExpiryAt: toIso(row.food_expiry_at)!,
+      pickupLocation: {
+        city: row.city,
+        areaPublicLabel: row.area_public_label,
+        publicLat: Number(row.public_lat),
+        publicLng: Number(row.public_lng),
+        ...(revealExact
+          ? {
+              exactAddress: row.exact_address,
+              pickupInstructions: row.pickup_instructions,
+              lat: Number(row.lat),
+              lng: Number(row.lng),
+            }
+          : {}),
+      },
+    };
   }
 }
