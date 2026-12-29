@@ -20,17 +20,41 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U foodloop -d foodloop"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.24
+        ports: ["1025:1025", "8025:8025"]
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://foodloop:foodloop_dev@localhost:5432/foodloop
       TEST_DATABASE_URL: postgresql://foodloop:foodloop_dev@localhost:5432/foodloop
       AUTH_PROVIDER: local_jwt
       JWT_ACCESS_SECRET: ci-only-access-secret-not-for-production-0000000000000000
-      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-production-000000000000000
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-production-0000000000000000
       COLLECTION_TOKEN_HMAC_SECRET: ci-only-hmac-secret-not-for-production-0000000000000000
+      S3_ENDPOINT: http://localhost:8333
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: foodloop_s3
+      S3_SECRET_KEY: foodloop_s3_dev_secret
+      S3_FORCE_PATH_STYLE: "true"
+      S3_BUCKET_PUBLIC_MEDIA: foodloop-media
+      S3_BUCKET_PRIVATE_DOCS: foodloop-private-docs
+      EMAIL_PROVIDER: smtp
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
       AI_ASSISTANT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
+      - name: Start Local S3 Service (SeaweedFS)
+        run: |
+          docker run -d --name foodloop-ci-s3 -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID=foodloop_s3 \
+            -e AWS_SECRET_ACCESS_KEY=foodloop_s3_dev_secret \
+            chrislusf/seaweedfs:4.55 \
+            mini -dir=/data -bucket=foodloop-media,foodloop-private-docs
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://localhost:8333/; then break; fi
+            sleep 1
+          done
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:

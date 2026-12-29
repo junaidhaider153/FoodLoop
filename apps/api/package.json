@@ -11,6 +11,8 @@
     "test:unit": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@aws-sdk/s3-request-presigner": "^3.1199.0",
     "@foodloop/contracts": "workspace:*",
     "@nestjs/common": "^12.8.0",
     "@nestjs/core": "^12.8.0",
@@ -18,7 +20,9 @@
     "@nestjs/swagger": "^12.2.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
+    "file-type": "^22.4.0",
     "jose": "^6.3.1",
+    "multer": "^2.5.0",
     "nodemailer": "^11.4.1",
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
@@ -28,6 +32,7 @@
     "@nestjs/testing": "^12.8.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.11.11",
