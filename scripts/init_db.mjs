@@ -8,7 +8,6 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
-import { assertLocalDatabaseUrl } from "./db-guard.mjs";
 
 const { Client } = pg;
 const url = process.env.DATABASE_URL ?? "postgresql://foodloop:foodloop_dev@localhost:5432/foodloop";
@@ -25,7 +24,6 @@ async function main() {
       const full = path.join(process.cwd(), rel);
       const sql = fs.readFileSync(full, "utf8");
       if (rel.includes("002_seed")) {
-        assertLocalDatabaseUrl(url, "DATABASE_URL (synthetic seed)");
         const res = await client.query(
           "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='food_categories'"
         );

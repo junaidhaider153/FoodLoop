@@ -1,0 +1,14 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+dist
+.next
+coverage
+reports
+tests
+docs
+*.log
+tmp
+uploads

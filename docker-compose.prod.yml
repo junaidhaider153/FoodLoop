@@ -1,0 +1,124 @@
+# FoodLoop Single-VM Pilot Production Topology (ADR-020, docs/DEPLOYMENT.md §2)
+# Images are built in GitHub Actions (GHCR) and pulled on the VM — never run `next build` on the VM.
+# Run one-off migrations before deploy:
+#   docker compose -f docker-compose.prod.yml --profile migrate run --rm migrate
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FOODLOOP_DOMAIN: ${FOODLOOP_DOMAIN:?FOODLOOP_DOMAIN is required}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    # Intentionally NOT published to host network (docs/DEPLOYMENT.md §3)
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+  migrate:
+    image: ${GHCR_IMAGE_PREFIX:?GHCR_IMAGE_PREFIX is required}/foodloop-migrate:${IMAGE_TAG:-latest}
+    profiles: ["migrate"]
+    env_file:
+      - .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+  api:
+    image: ${GHCR_IMAGE_PREFIX:?GHCR_IMAGE_PREFIX is required}/foodloop-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      AI_ASSISTANT_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/v1/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+  worker:
+    image: ${GHCR_IMAGE_PREFIX:?GHCR_IMAGE_PREFIX is required}/foodloop-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      AI_ASSISTANT_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+  web:
+    image: ${GHCR_IMAGE_PREFIX:?GHCR_IMAGE_PREFIX is required}/foodloop-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      API_INTERNAL_ORIGIN: http://api:4000
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - foodloop_net
+    logging: *default-logging
+
+volumes:
+  pgdata_prod:
+  caddy_data:
+  caddy_config:
+
+networks:
+  foodloop_net:
+    driver: bridge

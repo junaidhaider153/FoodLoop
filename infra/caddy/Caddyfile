@@ -1,0 +1,23 @@
+# FoodLoop Pilot Reverse Proxy (ADR-020 — Single VM, Automatic TLS)
+# Set FOODLOOP_DOMAIN in production .env (e.g. pilot.foodloop.pk)
+
+{$FOODLOOP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
