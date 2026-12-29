@@ -34,5 +34,13 @@ export default tseslint.config(
         URL: "readonly",
       },
     },
+  },
+  {
+    files: ["apps/web/public/sw.js"],
+    languageOptions: {
+      globals: {
+        self: "readonly",
+      },
+    },
   }
 );
