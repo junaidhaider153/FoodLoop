@@ -234,6 +234,44 @@ export interface PaginatedResponse<T> {
   items: T[];
 }
 
+export interface NearbyDonationDto {
+  id: string;
+  title: string;
+  description: string | null;
+  categoryId: FoodCategoryId;
+  quantityUnit: QuantityUnit;
+  totalQuantity: string;
+  availableQuantity: string;
+  storageCondition: StorageCondition;
+  packagingCondition: string;
+  allergens: string[];
+  collectionDeadline: string;
+  foodExpiryAt: string;
+  autoAcceptVerifiedNgos: boolean;
+  publishedAt: string | null;
+  donorDisplayName: string;
+  city: string;
+  areaPublicLabel: string;
+  publicLat: number;
+  publicLng: number;
+  distanceMeters: number;
+}
+
+export interface NotificationDto {
+  id: string;
+  eventType: string;
+  entityType: string;
+  entityId: string;
+  title: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationInboxResponse extends PaginatedResponse<NotificationDto> {
+  unreadCount: number;
+}
+
 // Access token kept strictly in memory (TDD §7; never persisted to localStorage)
 let inMemoryAccessToken: string | null = null;
 let inflightRefresh: Promise<AuthResponse | null> | null = null;
@@ -632,5 +670,56 @@ export const apiClient = {
       method: "POST",
       body: reason ? { reason } : {},
     });
+  },
+
+  // --- Discovery (PostGIS fuzzed public_location only) ---
+  findNearbyDonations(params: {
+    lat: number;
+    lng: number;
+    radiusMeters?: number;
+    categoryId?: FoodCategoryId | "";
+    minAvailableQuantity?: number;
+    sort?: "nearest" | "soonest_deadline" | "newest";
+    page?: number;
+    pageSize?: number;
+  }): Promise<PaginatedResponse<NearbyDonationDto>> {
+    const qs = new URLSearchParams();
+    qs.set("lat", String(params.lat));
+    qs.set("lng", String(params.lng));
+    if (params.radiusMeters !== undefined) qs.set("radiusMeters", String(params.radiusMeters));
+    if (params.categoryId) qs.set("categoryId", params.categoryId);
+    if (params.minAvailableQuantity !== undefined) {
+      qs.set("minAvailableQuantity", String(params.minAvailableQuantity));
+    }
+    if (params.sort) qs.set("sort", params.sort);
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
+    return apiFetch(`/donations/nearby?${qs.toString()}`);
+  },
+
+  // --- Notifications & Web Push ---
+  listNotifications(params?: {
+    unreadOnly?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Promise<NotificationInboxResponse> {
+    const qs = new URLSearchParams();
+    if (params?.unreadOnly) qs.set("unreadOnly", "true");
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch(`/notifications${suffix}`);
+  },
+
+  markNotificationRead(notificationId: string): Promise<{ id: string; readAt: string }> {
+    return apiFetch(`/notifications/${notificationId}/read`, { method: "PATCH" });
+  },
+
+  registerPushSubscription(body: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    userAgent?: string;
+  }): Promise<{ id: string; endpoint: string; createdAt: string }> {
+    return apiFetch("/push-subscriptions", { method: "POST", body });
   },
 };

@@ -17,7 +17,7 @@ export default function DonorListingsPage() {
     <main className="mx-auto max-w-3xl space-y-4 p-4 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">My Listings ({dl.listings.length})</h1>
-        <Link href="/donor/listings/new" className="border px-3 py-1">
+        <Link href="/donor/listings/new" data-testid="new-listing-link" className="border px-3 py-1">
           + New Surplus Listing
         </Link>
       </header>
@@ -30,10 +30,10 @@ export default function DonorListingsPage() {
       ) : (
         <section className="space-y-3">
           {dl.listings.map((item) => (
-            <article key={item.id} className="space-y-2 border p-3">
+            <article key={item.id} data-testid={`donor-listing-${item.id}`} className="space-y-2 border p-3">
               <header className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold">{item.title}</h2>
-                <span className="text-xs">{item.status}</span>
+                <span data-testid={`donor-listing-status-${item.id}`} className="text-xs">{item.status}</span>
               </header>
               <p className="text-xs">
                 Category: {item.categoryId} · Available: {item.availableQuantity} / {item.totalQuantity}{" "}

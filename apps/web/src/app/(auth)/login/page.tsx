@@ -27,7 +27,7 @@ export default function LoginPage() {
       } else if (user.memberships[0]?.organizationType === "FOOD_DONOR") {
         router.push("/donor/listings");
       } else {
-        router.push("/ngo/reservations");
+        router.push("/ngo/discover");
       }
     } catch (err) {
       setError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Login failed.");
@@ -46,6 +46,7 @@ export default function LoginPage() {
           <input
             type="email"
             required
+            data-testid="login-email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="mt-1 w-full border p-2"
@@ -56,12 +57,13 @@ export default function LoginPage() {
           <input
             type="password"
             required
+            data-testid="login-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="mt-1 w-full border p-2"
           />
         </label>
-        <button type="submit" disabled={busy} className="w-full border p-2">
+        <button type="submit" disabled={busy} data-testid="login-submit" className="w-full border p-2">
           {busy ? "Signing in..." : "Sign in"}
         </button>
       </form>

@@ -49,6 +49,7 @@ export default function NewDonorListingPage() {
         <label className="block">
           <span>Food Category</span>
           <select
+            data-testid="listing-category"
             value={dl.form.categoryId}
             onChange={(e) => dl.updateField("categoryId", e.target.value as FoodCategoryId)}
             className="mt-1 w-full border p-2"
@@ -68,6 +69,7 @@ export default function NewDonorListingPage() {
             type="text"
             required
             minLength={3}
+            data-testid="listing-title"
             value={dl.form.title}
             onChange={(e) => dl.updateField("title", e.target.value)}
             placeholder="e.g. Chicken Biryani Trays"
@@ -83,6 +85,7 @@ export default function NewDonorListingPage() {
               required
               step="any"
               min="0.001"
+              data-testid="listing-quantity"
               value={dl.form.totalQuantity}
               onChange={(e) => dl.updateField("totalQuantity", e.target.value)}
               className="mt-1 w-full border p-2"
@@ -194,6 +197,7 @@ export default function NewDonorListingPage() {
           <input
             type="checkbox"
             required
+            data-testid="listing-safety-attest"
             checked={dl.form.donorSafetyAttested}
             onChange={(e) => dl.updateField("donorSafetyAttested", e.target.checked)}
           />
@@ -203,7 +207,12 @@ export default function NewDonorListingPage() {
         </label>
 
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={dl.busy} className="border px-3 py-2 font-medium">
+          <button
+            type="submit"
+            disabled={dl.busy}
+            data-testid="listing-publish-submit"
+            className="border px-3 py-2 font-medium"
+          >
             {dl.busy ? "Publishing..." : "Create & Publish"}
           </button>
           <button
