@@ -4,6 +4,7 @@ import { HealthController } from "./health/health.controller.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
+import { DonationsModule } from "./modules/donations/donations.module.js";
 import { EmailModule } from "./modules/email/email.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { ReservationsModule } from "./modules/reservations/reservations.module.js";
@@ -20,6 +21,7 @@ import { VerificationModule } from "./modules/verification/verification.module.j
     OrganizationsModule,
     VerificationModule,
     AdminModule,
+    DonationsModule,
     ReservationsModule,
   ],
   controllers: [HealthController],

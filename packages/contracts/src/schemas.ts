@@ -147,9 +147,33 @@ export const ConfirmCollectionBodySchema = z
     path: ["fallbackPin"],
   });
 
-export const WithdrawDonationBodySchema = z.object({
-  reason: z.string().trim().min(5).max(500),
-});
+export const WithdrawDonationBodySchema = z
+  .object({
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+
+export const UpdateDonationBodySchema = z
+  .object({
+    pickupLocationId: z.string().uuid().optional(),
+    categoryId: FoodCategoryIdSchema.optional(),
+    title: z.string().trim().min(3).max(140).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    totalQuantity: PositiveDecimalStringSchema.optional(),
+    quantityUnit: QuantityUnitSchema.optional(),
+    storageCondition: StorageConditionSchema.optional(),
+    packagingCondition: z.string().trim().min(2).max(200).optional(),
+    ingredientsSummary: z.string().trim().max(500).nullable().optional(),
+    allergens: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+    preparedAt: z.string().datetime().optional(),
+    foodExpiryAt: z.string().datetime().optional(),
+    collectionDeadline: z.string().datetime().optional(),
+    autoAcceptVerifiedNgos: z.boolean().optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "At least one updatable field must be provided",
+  });
 
 export const ReservationDecisionBodySchema = z.object({
   reason: z.string().trim().min(3).max(500).optional(),
