@@ -1,0 +1,21 @@
+# FoodLoop Post-MVP AI Assistant Configuration (STRICTLY PHASE 4 — ADR-012)
+# In Phases 0-3, enabled MUST remain false. Zero LLM calls in MVP.
+version: "1.1"
+
+post_mvp_ai_assistant:
+  enabled: false                                # MUST remain false through Phases 0-3
+  phase_gate: "Phase 4"
+  framework: "vercel-ai-sdk-mcp"                # TypeScript `ai` + `@ai-sdk/mcp` (Apache-2.0)
+  requires_explicit_org_opt_in: true
+  capabilities:
+    bilingual_listing_draft_extractor: true     # Urdu / Roman Urdu / English -> Zod-validated draft form only
+    expiry_risk_outreach_triage: true           # Read-only alert suggestion when listing risks expiring unclaimed
+    food_safety_certification: false            # FORBIDDEN: AI NEVER certifies food safe for human consumption
+    allergen_absence_guarantee: false           # FORBIDDEN: Donor MUST explicitly confirm allergens
+    autonomous_reservation_mutation: false      # FORBIDDEN: Humans approve all reservations and listings
+  guardrails:
+    all_mcp_tools_read_only: true
+    require_human_confirmation_before_write: true
+    max_tool_steps: 3
+    prompt_pii_scrubbing: true
+    fallback_on_llm_error: "deterministic_form" # App works 100% identically if AI provider is unreachable

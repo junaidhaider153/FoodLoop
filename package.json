@@ -1,19 +1,47 @@
 {
-  "name": "foodloop",
-  "version": "1.0.0",
+  "name": "foodloop-monorepo",
+  "version": "1.5.0",
   "private": true,
-  "workspaces": [
-    "backend",
-    "frontend"
-  ],
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "description": "FoodLoop \u2014 Concurrency-safe, regulatory-aware open-source food waste rescue & donation coordination platform",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0",
+    "pnpm": ">=10.0.0"
+  },
   "scripts": {
-    "setup": "npm install && npx prisma generate --schema=backend/prisma/schema.prisma && npm --prefix backend run db:push && npm --prefix backend run supabase:sql && npm run seed",
-    "dev": "concurrently -n \"API,WEB\" -c \"green,cyan\" \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
-    "seed": "npm --prefix backend run seed",
-    "test": "npm --prefix backend test",
-    "build": "npm --prefix backend run build && npm --prefix frontend run build"
+    "check:docs": "node scripts/check_consistency.mjs",
+    "dev": "pnpm --parallel --filter @foodloop/api --filter @foodloop/worker --filter @foodloop/web dev",
+    "build": "pnpm run build:contracts && pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm run build:contracts && pnpm -r --if-present typecheck",
+    "test:unit": "pnpm -r --if-present test:unit && vitest run --dir tests/unit",
+    "test:integration": "pnpm run build:contracts && node scripts/run_db_tests.mjs integration",
+    "test:concurrency": "pnpm run build:contracts && node scripts/run_db_tests.mjs concurrency",
+    "gate": "node scripts/check_consistency.mjs && pnpm run lint && pnpm run typecheck && pnpm run test:unit",
+    "db:init": "node scripts/init_db.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:setup": "node scripts/init_db.mjs && drizzle-kit migrate && node scripts/init_db.mjs",
+    "db:studio": "drizzle-kit studio",
+    "build:contracts": "pnpm --filter @foodloop/contracts build"
   },
   "devDependencies": {
-    "concurrently": "^9.1.0"
+    "@eslint/js": "^10.0.1",
+    "@swc/core": "^1.16.32",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.11",
+    "dotenv": "^16.4.7",
+    "drizzle-kit": "^0.31.0",
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^10.17.0",
+    "pg": "^8.13.1",
+    "tsx": "^4.19.2",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.79.0",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^4.0.0",
+    "zod": "^4.6.6"
   }
 }

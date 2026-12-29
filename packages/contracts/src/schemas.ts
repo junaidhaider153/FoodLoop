@@ -1,0 +1,153 @@
+import { z } from "zod";
+import { evaluatePfaShelfLife } from "./compliance.js";
+import {
+  ErrorCodeSchema,
+  FoodCategoryIdSchema,
+  OrganizationTypeSchema,
+  QuantityUnitSchema,
+  StorageConditionSchema,
+} from "./enums.js";
+
+export const ErrorEnvelopeSchema = z.object({
+  error: z.object({
+    code: ErrorCodeSchema,
+    message: z.string(),
+    correlationId: z.string().optional(),
+    details: z.record(z.string(), z.unknown()).optional(),
+  }),
+});
+
+export const PositiveDecimalStringSchema = z
+  .union([z.number().positive(), z.string().regex(/^\d+(\.\d{1,3})?$/)])
+  .transform((v) => Number(v))
+  .refine(
+    (n) =>
+      Number.isFinite(n) && n >= 0.001 && n <= 100000 && Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6,
+    { message: "Quantity must be 0.001 to 100,000 with at most 3 decimals" }
+  );
+
+export const CreateOrganizationBodySchema = z.object({
+  type: OrganizationTypeSchema,
+  legalName: z.string().trim().min(2).max(160),
+  displayName: z.string().trim().min(2).max(120),
+  regionPackId: z.string().trim().default("pk-punjab"),
+  pfaLicenseNumber: z.string().trim().max(80).optional(),
+  pccRegistrationNumber: z.string().trim().max(80).optional(),
+  secondaryRegistrationNo: z.string().trim().max(80).optional(),
+  contactPhone: z.string().trim().min(7).max(24),
+  contactEmail: z.string().email(),
+  primaryLocation: z.object({
+    label: z.string().trim().min(2).max(80).default("Primary Branch"),
+    city: z.string().trim().min(2).max(80),
+    areaPublicLabel: z.string().trim().min(2).max(120),
+    exactAddress: z.string().trim().min(5).max(300),
+    pickupInstructions: z.string().trim().max(300).optional(),
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  }),
+});
+
+export const CreateDonationBodySchema = z
+  .object({
+    pickupLocationId: z.string().uuid(),
+    categoryId: FoodCategoryIdSchema,
+    title: z.string().trim().min(3).max(140),
+    description: z.string().trim().max(1000).optional(),
+    totalQuantity: PositiveDecimalStringSchema,
+    quantityUnit: QuantityUnitSchema,
+    storageCondition: StorageConditionSchema,
+    packagingCondition: z.string().trim().min(2).max(200),
+    ingredientsSummary: z.string().trim().max(500).optional(),
+    allergens: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    preparedAt: z.string().datetime(),
+    foodExpiryAt: z.string().datetime(),
+    collectionDeadline: z.string().datetime(),
+    autoAcceptVerifiedNgos: z.boolean().default(false),
+    donorSafetyAttested: z.literal(true),
+  })
+  .refine((d) => new Date(d.collectionDeadline) <= new Date(d.foodExpiryAt), {
+    message: "collectionDeadline must be at or before foodExpiryAt",
+    path: ["collectionDeadline"],
+  })
+  .refine((d) => new Date(d.preparedAt) < new Date(d.foodExpiryAt), {
+    message: "preparedAt must be earlier than foodExpiryAt",
+    path: ["preparedAt"],
+  })
+  .superRefine((d, ctx) => {
+    const now = Date.now();
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    if (new Date(d.preparedAt).getTime() > now + 5 * 60_000) issue("preparedAt", "preparedAt cannot be in the future");
+    if (new Date(d.collectionDeadline).getTime() <= now) issue("collectionDeadline", "collectionDeadline must be in the future");
+    const shelf = evaluatePfaShelfLife(d.categoryId, new Date(d.preparedAt), new Date(d.foodExpiryAt), new Date(d.collectionDeadline));
+    if (!shelf.meetsThreshold) issue("collectionDeadline", "Pickup must end while at least 15% of shelf life remains");
+    if (!["kg", "litre"].includes(d.quantityUnit) && !Number.isInteger(d.totalQuantity))
+      issue("totalQuantity", "Counted units must be whole numbers");
+  });
+
+export const CreateReservationBodySchema = z.object({
+  requestedQuantity: PositiveDecimalStringSchema,
+  collectorName: z.string().trim().min(2).max(100).optional(),
+  collectorPhone: z.string().trim().min(7).max(24).optional(),
+});
+
+export const ConfirmCollectionBodySchema = z
+  .object({
+    qrToken: z.string().min(16).max(128).optional(),
+    fallbackPin: z.string().regex(/^\d{6}$/).optional(),
+    actualQuantity: PositiveDecimalStringSchema,
+    notes: z.string().trim().max(500).optional(),
+  })
+  .refine((d) => !(d.qrToken && d.fallbackPin), {
+    message: "Provide either qrToken or fallbackPin, not both",
+    path: ["fallbackPin"],
+  });
+
+export const WithdrawDonationBodySchema = z.object({
+  reason: z.string().trim().min(5).max(500),
+});
+
+export const ReservationDecisionBodySchema = z.object({
+  reason: z.string().trim().min(3).max(500).optional(),
+});
+
+export const OpenDisputeBodySchema = z.object({
+  reason: z.string().trim().min(5).max(500),
+  observedQuantity: PositiveDecimalStringSchema.optional(),
+  evidenceObjectKey: z.string().trim().min(3).max(300).optional(),
+});
+
+export const ResolveDisputeBodySchema = z
+  .object({
+    outcome: z.enum(["COMPLETED", "CANCELLED"]),
+    finalQuantity: PositiveDecimalStringSchema.optional(),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .refine((d) => d.outcome !== "COMPLETED" || d.finalQuantity !== undefined, {
+    message: "finalQuantity is required when resolving a dispute as COMPLETED",
+    path: ["finalQuantity"],
+  });
+
+export const NearbyDonationsQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusMeters: z.coerce.number().int().min(500).max(50000).default(10000),
+  categoryId: FoodCategoryIdSchema.optional(),
+  minAvailableQuantity: z.coerce.number().positive().optional(),
+  sort: z.enum(["nearest", "soonest_deadline", "newest"]).default("nearest"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const AdminVerifyOrganizationBodySchema = z
+  .object({
+    decision: z.enum(["APPROVED", "REJECTED", "SUSPENDED"]),
+    reason: z.string().trim().min(5).max(500),
+    nactaProscribedListChecked: z.boolean(),
+    pccQrOrPortalChecked: z.boolean().optional(),
+    verificationExpiresAt: z.string().datetime().optional(),
+  })
+  .refine((d) => d.decision !== "APPROVED" || d.nactaProscribedListChecked === true, {
+    message: "NACTA proscribed-list check is mandatory before approving an organization",
+    path: ["nactaProscribedListChecked"],
+  });

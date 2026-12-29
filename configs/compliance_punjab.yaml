@@ -1,0 +1,67 @@
+# FoodLoop Regional Compliance Pack: pk-punjab (Single Source of Truth)
+# Note: Product engineering encoding of statutory fields; does NOT replace legal or PFA counsel.
+version: "1.3"
+region_pack_id: "pk-punjab"
+country_code: "PK"
+province: "Punjab"
+
+statutory_references:
+  food_excess_regulation: "Punjab Food Authority (Disposal of Excess Food) Regulations, 2019 (Gazetted 26 Apr 2022)"
+  charity_registration_act: "Punjab Charities Act, 2018 (Punjab Charity Commission)"
+  proscribed_screening: "Anti-Terrorism Act, 1997 (NACTA Proscribed Organizations List)"
+  electronic_crimes_privacy: "Prevention of Electronic Crimes Act (PECA), 2016 (amended 2025)"
+  pdpb_enacted: false                           # Draft PDPB 2023 is NOT yet enacted law; never claim PDPA certification
+
+terminology_mapping:
+  ui_donor_label: "Food Donor"
+  statutory_donor_label: "Food Operator"
+  ui_recipient_label: "Recipient Organization"
+  statutory_recipient_label: "Donor Organization"
+
+shelf_life_rules:
+  category_specific_min_remaining_pct: 15       # PFA 15% remaining shelf-life threshold
+  categories_requiring_15pct_check:
+    - "BAKERY_FINISHED"
+    - "DOUGH_BASED"
+    - "DAIRY_PRODUCTS"
+    - "SWEETS_CONFECTIONERY"
+  enforce_mode: "block"                         # Regulation sets a minimum; checked against collection_deadline
+
+verification_requirements:
+  donor_required_fields:
+    - "legal_name"
+    - "pfa_license_number"
+    - "primary_branch_address"
+  recipient_required_fields:
+    - "legal_name"
+    - "pcc_registration_number"                 # Mandatory in Punjab under Punjab Charities Act, 2018
+    - "pfa_license_number"                      # Required for PFA-regulated excess food distribution
+  mandatory_admin_checks:
+    - "document_authenticity_reviewed"
+    - "pcc_qr_or_portal_checked"
+    - "nacta_proscribed_list_checked"
+  verified_badge_disclaimer: "FoodLoop verified administrative registration records only; this does not imply PFA endorsement or per-listing food inspection."
+
+data_retention:                                 # Proposed defaults; confirm with counsel before pilot
+  rejected_application_documents_days: 90
+  closed_or_suspended_org_documents_days: 365
+
+reporting_exports:
+  reporting_period: "quarterly"                 # 2019 Regulations: quarterly Schedule I / II reports
+  columns_verified_against_gazette: false       # V0.2: confirm before building the export (T3.4)
+  pfa_schedule_columns:
+    - "donation_date_pkt"
+    - "food_operator_name"
+    - "food_operator_pfa_license"
+    - "donor_organization_name"
+    - "donor_organization_pcc_number"
+    - "donor_organization_pfa_license"
+    - "food_category"
+    - "food_item_title"
+    - "collected_quantity"
+    - "quantity_unit"
+    - "storage_condition"
+    - "prepared_at_pkt"
+    - "food_expiry_at_pkt"
+    - "handover_verified_at_pkt"
+    - "discrepancy_or_notes"

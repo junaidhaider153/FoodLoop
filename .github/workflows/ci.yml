@@ -1,61 +1,56 @@
-name: CI
+name: FoodLoop CI Quality Gate
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
-  build-and-test:
+  quality-gate:
     runs-on: ubuntu-latest
-
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgis/postgis:16-3.4-alpine
         env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: foodloop_test
-        ports:
-          - 5432:5432
+          POSTGRES_USER: foodloop
+          POSTGRES_PASSWORD: foodloop_dev
+          POSTGRES_DB: foodloop
+        ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+          --health-cmd "pg_isready -U foodloop -d foodloop"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/foodloop_test
-      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/foodloop_test
-      JWT_SECRET: ci-test-jwt-secret-key
-      CRON_SECRET: ci-test-cron-secret
-      CLIENT_ORIGIN: http://localhost:5173
-      GEMINI_API_KEY: ""
-
+      NODE_ENV: test
+      DATABASE_URL: postgresql://foodloop:foodloop_dev@localhost:5432/foodloop
+      TEST_DATABASE_URL: postgresql://foodloop:foodloop_dev@localhost:5432/foodloop
+      AUTH_PROVIDER: local_jwt
+      JWT_ACCESS_SECRET: ci-only-access-secret-not-for-production-0000000000000000
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-production-000000000000000
+      COLLECTION_TOKEN_HMAC_SECRET: ci-only-hmac-secret-not-for-production-0000000000000000
+      AI_ASSISTANT_ENABLED: "false"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Generate Prisma client
-        run: npm run prisma:generate -w backend
-
-      - name: Type-check backend and frontend
+          node-version-file: ".nvmrc"
+      - name: Verify Documentation, Schema Invariants & Agent Rules
+        run: node scripts/check_consistency.mjs
+      - name: Install Dependencies
         run: |
-          npx tsc --noEmit -p backend/tsconfig.json
-          npx tsc --noEmit -p frontend/tsconfig.json
-
-      - name: Build workspaces
-        run: npm run build
-
-      - name: Run backend test suite
-        run: npm test
+          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+      - name: Initialize PostGIS Schema & Invariants
+        run: pnpm run db:setup
+      - name: Lint
+        run: pnpm run lint
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Unit Tests
+        run: pnpm run test:unit
+      - name: Integration & Concurrency Tests
+        run: |
+          pnpm run test:integration
+          pnpm run test:concurrency
+      - name: Build
+        run: pnpm run build

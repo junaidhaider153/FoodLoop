@@ -1,91 +1,95 @@
-# Product Requirements Document (PRD) — FoodLoop v2.0 (Production Cloud Edition)
+# Product Requirements Document (PRD) — FoodLoop
 
-| Field | Details |
-|---|---|
-| **Product Name** | FoodLoop — Surplus Food Rescue Platform |
-| **Version** | 2.0 (Vercel + Supabase Production Release) |
-| **Status** | Ready for Implementation |
-| **Target Deployment** | Vercel (Frontend + Serverless API) & Supabase (Postgres + Realtime) |
-| **Default Region** | Faisalabad, Pakistan (`31.4504, 73.1350`) — globally configurable |
+**Product Name:** FoodLoop — Smart Food Waste Rescue & Donation Coordination Platform  
+**Document Version:** 1.4 | **Date:** 2026-12-29 | **Status:** Development-Ready Baseline  
+**Primary Geography:** Pakistan (initial operational & regulatory focus: Punjab — Faisalabad, Lahore, Rawalpindi)  
+**Team:** 1 developer (personal open-source project)  
+**Companion Docs:** `docs/TRD.md`, `docs/TDD.md`, `docs/SRS.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT_PLAN.md`, `docs/UI_SPEC.md`, `docs/AI_AGENT_ARCHITECTURE.md`, `docs/RISKS_AND_VALIDATION.md`
 
 ---
 
-## 1. Problem Statement
+## 1. Executive Summary & Product Vision
 
-Restaurants, bakeries, and food retailers discard edible surplus food daily because coordinating last-minute pickups with local charities via phone calls or WhatsApp is slow, fragmented, and error-prone. Meanwhile, local NGOs and shelters struggle with unpredictable food supply and lack real-time visibility into nearby available surplus before spoilage deadlines pass.
+Commercial food businesses across Pakistan—restaurants, bakeries, supermarkets, hotels, and marriage halls (marquees)—routinely dispose of edible surplus food at closing time or before remaining shelf-life limits, while verified welfare trusts, shelters, and NGOs struggle to discover nearby offers and coordinate pickups over fragmented WhatsApp groups and manual phone calls.
 
-**FoodLoop v1** validated the core end-to-end loop locally (Smart Fill AI listing creation, live map feed, race-safe partial/full reservations, QR pickup verification, automated expiry, and impact analytics). However, v1 relies on stateful Node.js primitives (`Socket.IO` WebSockets, in-memory `node-cron`, and in-memory reminder deduplication) that prevent reliable, zero-cost cloud deployment on serverless platforms like Vercel.
+**FoodLoop** is an open-source, concurrency-safe, location-aware B2B-to-NGO surplus food coordination platform. Its success is measured strictly by **verified completed collections** reaching recipient organizations safely—never by raw registrations, listed quantities, or speculative environmental claims.
 
-**FoodLoop v2.0** re-architects the platform for **cloud-native serverless deployment on Vercel + Supabase**, hardens AI and security workflows, and prepares the repository as a polished, production-grade open-source project.
-
----
-
-## 2. Target Users & Personas
-
-### 2.1 Food Donor (Bakery, Restaurant, Grocery, Caterer)
-- **Goal:** List surplus food in under 30 seconds at closing time with minimal typing, know immediately when an NGO claims it, and verify handover cleanly.
-- **Pain Points:** Busy kitchen staff won't fill out 10-field forms; no-shows waste food; liability concerns around food safety windows.
-- **Key Features:** AI Smart Fill (`"20 boxes of biryani, cooked at 2pm"` → structured listing + conservative safety deadline), real-time reservation alerts, 4-digit/QR handover confirmation, donor dashboard.
-
-### 2.2 NGO / Charity Coordinator
-- **Goal:** Discover nearby safe surplus food before deadlines expire, reserve exact meal quantities without double-booking conflicts, and coordinate volunteer pickups.
-- **Pain Points:** Arriving at a venue only to find food already taken or spoiled; lacking clear pickup addresses and countdowns.
-- **Key Features:** Live map + list feed filtered by category and distance, atomic reservations (full or partial), 4-digit pickup code + QR pass, 30-minute pickup reminders, reservation history.
-
-### 2.3 Public / Community Stakeholder
-- **Goal:** View transparent, verifiable community impact (meals rescued, active donors/NGOs, category breakdown).
-- **Key Features:** Public Impact Dashboard with Recharts visualizations and AI-generated narrative summary.
+### Product Differentiator
+Unlike informal volunteer chat networks (which lack inventory consistency and compliance trails) or B2C consumer surplus marketplaces (which handle monetary transactions), FoodLoop provides **open-source digital rescue infrastructure** combining:
+1. **Partial-Inventory Concurrency:** Multiple verified NGOs can claim portions of a single bulk listing (e.g., 30 + 40 + 30 of 100 portions) simultaneously with zero over-allocation.
+2. **45-Second Mobile Donor Flow:** Designed for busy kitchen managers and marquee supervisors at 11:30 PM on mobile browsers.
+3. **Delegated Collection (QR + 6-Digit PIN):** NGO coordinators can send field volunteers or drivers without org app logins while preserving two-party handover confirmation.
+4. **Built-In Pakistan / Punjab Regulatory Alignment (`pk-punjab`):** Statutory mapping for Punjab Food Authority (PFA) Excess Food Regulations (2019), Punjab Charity Commission (PCC) registration, and NACTA screening.
 
 ---
 
-## 3. Core Product Capabilities (Baseline + v2.0 Upgrades)
+## 2. Target Stakeholders & Personas
 
-### 3.1 Existing Core Flows (Must Preserve)
-1. **Role-Based Auth:** Registration and login for `DONOR` and `NGO` roles with JWT tokens and `bcryptjs` hashing.
-2. **AI Smart Fill:** Natural-language text parsed into structured title, quantity, unit, category, allergens, conservative `hours_safe`, and `safety_note` via Gemini (`gemini-2.5-flash`) with deterministic offline fallback.
-3. **Interactive Discovery:** NGO feed with OpenStreetMap/Leaflet pins, category filters, distance sorting (Haversine), and live countdown timers.
-4. **Race-Safe Reservations:** Atomic quantity decrements supporting partial and full reservations without over-claiming.
-5. **QR & Code Handover:** 4-digit pickup code + QR code verified on collection; automatic listing transition to `COLLECTED`.
-6. **Automated Expiry & Reminders:** Listings past deadline flip to `EXPIRED`; uncollected reservations expire; 30-minute pickup reminders notify NGOs.
-7. **Impact Analytics:** Real-time rescued meal counters, category breakdown chart, and AI-assisted impact summary.
-
-### 3.2 v2.0 Production Requirements (New Scope)
-| ID | Requirement | Priority | Acceptance Criteria |
-|---|---|---|---|
-| **FR-1** | **Serverless Cloud Deployment** | P0 | Full app runs live on Vercel + Supabase with zero persistent Node.js server required. |
-| **FR-2** | **Serverless Real-Time Updates** | P0 | Donors and NGOs receive instant live updates (new listings, reservations, collections, expiries, notifications) via Supabase Realtime Broadcast without Socket.IO. |
-| **FR-3** | **Reliable Cloud Expiry & Reminders** | P0 | Expiry job runs via secured HTTP cron endpoint (`/api/cron/expire`); 30-min reminders are deduplicated in PostgreSQL (`reminderSentAt`) so they never duplicate across serverless cold starts. |
-| **FR-4** | **AI Resilience & Quota Protection** | P1 | `/api/ai/parse-listing` enforces per-user/IP rate limits and an 8-second LLM timeout that seamlessly drops to deterministic fallback rather than returning HTTP 504. |
-| **FR-5** | **Edge-Cached Public Impact** | P1 | `/api/stats` returns `Cache-Control` headers for Vercel Edge caching (60s TTL) to eliminate redundant Gemini/DB calls on high traffic. |
-| **FR-6** | **Security Hardening** | P1 | Production refuses to boot with default `JWT_SECRET`; HTTP security headers (`helmet`) enabled; auth endpoints rate-limited. |
-| **FR-7** | **Open-Source Readiness** | P2 | GitHub Actions CI pipeline, `CONTRIBUTING.md`, `DEPLOYMENT.md`, `AGENT.md`, and complete `.env.example` templates. |
+| Stakeholder | Real-World Persona (Pakistan Context) | Core Goals | Pain Points Solved |
+| :--- | :--- | :--- | :--- |
+| **Food Donor (Business)** | Restaurant shift manager, bakery supervisor, supermarket manager, marquee catering head | Clear edible surplus in <45 seconds at closing time; avoid spam calls; maintain PFA disposal records | Manual calling, NGO no-shows, multiple groups showing up for the same food, missing records |
+| **Recipient Organization (NGO)** | Welfare trust coordinator, shelter manager, food-drive volunteer lead | Discover verified nearby food by distance/deadline; reserve exact capacity; send a driver reliably | Blind WhatsApp coordination, food already gone on arrival, lack of pickup instructions |
+| **Collection Agent / Driver** | NGO van driver, volunteer, or dispatched rider (no org login required) | Pick up exact reserved quantity smoothly at restaurant back door | Cannot log into NGO coordinator portal; dim kitchens break camera-only QR scanners |
+| **Platform Administrator** | Pilot operations lead / compliance reviewer | Verify organizations (PFA + PCC + NACTA), resolve disputes, export regulatory reports | Fraudulent charities, unsafe/expired listings, unverified impact claims |
+| **Regulatory Stakeholder** | Punjab Food Authority (PFA) / PCC compliance context | Traceable donation schedules and transparent operational boundaries | Informal disposal with zero audit trail |
 
 ---
 
-## 4. Non-Goals (Out of Scope for v2.0)
+## 3. Real-World Use Cases
 
-- Native iOS/Android mobile apps (responsive PWA/web first).
-- Payment processing or paid delivery logistics (FoodLoop is a free community rescue network).
-- Full migration from custom JWT to Supabase Auth (deferred to v3.0 to avoid unnecessary auth rewrite risk).
-- Multi-tenant admin moderation portal (deferred to v2.5).
+### UC-01: Late-Night Marquee / Catering Bulk Rescue (High Urgency)
+At 11:15 PM in Faisalabad, a marriage hall supervisor has 120 portions of untouched hot-held chicken biryani with a `collection_deadline` of 1:00 AM (`food_expiry_at` 2:30 AM). They open FoodLoop on a mobile browser, select their saved "Cooked Meals" template, enter `120 portions`, confirm allergens/storage, check the safety attestation, and publish in 35 seconds. Three verified NGOs within 10 km receive Web Push and in-app alerts and simultaneously request 40, 50, and 30 portions. PostgreSQL commits all 120 portions cleanly; a fourth NGO requesting 20 receives a deterministic conflict.
 
----
+### UC-02: Bakery End-of-Day Shelf-Life Guardrail
+A bakery manager lists 60 packs of buns (`BAKERY_FINISHED`). Upon entering `preparedAt` and `foodExpiryAt`, FoodLoop calculates remaining shelf life via `evaluatePfaShelfLife()`. Because the chosen `collection_deadline` leaves only 12% remaining shelf life (<15% PFA 2019 statutory minimum for finished bakery products), FoodLoop blocks publishing and shows the latest compliant pickup time (ADR-018).
 
-## 5. Success Metrics (KPIs)
-
-| Metric | Target |
-|---|---|
-| **Smart Fill Completion Time** | Donor creates a listing in < 30 seconds |
-| **Reservation Conflict Rate** | 0% over-claimed quantities under concurrent load |
-| **Expiry Processing Latency** | Listings transition to `EXPIRED` within 1–5 minutes of deadline |
-| **AI Endpoint Availability** | 99.9% successful responses (including graceful deterministic fallback) |
-| **CI/CD Reliability** | 100% of PRs gated by automated TypeScript + Vitest checks |
-| **Cold Start API Latency (P95)** | < 1.5s on Vercel Serverless + Supabase Pooler |
+### UC-03: Delegated Driver Pickup & Partial Handover Reconciliation
+An NGO coordinator reserves 40 trays of bread and dispatches a driver who does not have a FoodLoop account. The coordinator generates a single-use **Pickup Pass** (QR code + 6-digit PIN) and forwards it to the driver. At pickup, kitchen lighting prevents QR scanning; the donor enters the 6-digit PIN, verifies the collector name, and hands over 32 trays (8 were damaged). Both parties confirm 32 trays collected. FoodLoop records `collected_quantity = 32`, releases the 8 uncollected trays back to available stock (since `collection_deadline > NOW()`), and logs the discrepancy cleanly.
 
 ---
 
-## 6. Release Roadmap
+## 4. Product Scope & Non-Negotiable Boundaries
 
-- **v2.0 (Current Sprint):** Vercel + Supabase serverless migration, Supabase Realtime Broadcast, DB-backed cron reminders, rate limiting, CI/CD, full docs.
-- **v2.1 (Next):** Donor/NGO profile editing, email/WhatsApp webhook notifications, PWA installability (`manifest.json` + service worker), PostGIS geo-queries.
-- **v3.0 (Future):** Volunteer courier matching, multi-city hubs, verified NGO badges, food-waste CO2e emissions calculator.
+### In Scope (MVP v1.0 — Phases 0–3)
+- Responsive mobile-first web app (Next.js 16, English UI with `next-intl` ready for Urdu RTL).
+- Unified identity & role-based access (`USER`, `ADMIN`, `SUPER_ADMIN`; org roles `ORG_ADMIN`, `ORG_MEMBER`).
+- Manual admin organization verification with private document storage, PFA License, PCC Registration, and audited NACTA check.
+- Structured donation listings with safety metadata, separate `food_expiry_at` and `collection_deadline`, and optional donor `auto_accept_verified_ngos`.
+- PostGIS radius discovery with ~400m coordinate fuzzing before `ACCEPTED` (list view; map after pilot).
+- Concurrency-safe full and partial reservations with dynamic hold ceiling (`MIN(15m, 25% of remaining window)`), max 3 pending holds per NGO, and idempotency keys.
+- Delegated QR + 6-digit PIN two-party handover confirmation and dispute workflow.
+- Transactional outbox notifications (In-App + Email + PWA Web Push) + 60-second expiry sweep worker.
+- Completed-only impact analytics (strictly separated by unit) + `pk-punjab` PFA Schedule I/II CSV export for quarterly reporting.
+- Immediate effect of suspension and verification expiry; resubmission after rejection.
+
+### After the pilot starts (P1)
+- Donation photos, Leaflet map, donor camera QR scanner, impact dashboard, organisation member invites.
+
+### Explicitly Out of Scope (MVP v1.0 — Enforced by `/scope-guard`)
+- Donor-to-NGO payments, tipping, or paid marketplace transactions.
+- Built-in delivery fleet management, courier dispatch, or live driver GPS tracking.
+- General chat rooms, social media feeds, or public beneficiary registries.
+- AI food-safety inspection, freshness scoring, or allergen certification (permanently forbidden).
+- Paid WhatsApp Business API / SMS gateways (post-MVP adapter plug-in), multi-branch UI management (schema supports it; UI uses primary branch in MVP), custom PDF report rendering (CSV first), Redis/Kubernetes/microservices.
+
+---
+
+## 5. Success Metrics (Measured Only — Zero Fabricated Claims)
+
+| Metric | Definition | Why It Matters |
+| :--- | :--- | :--- |
+| **Inventory Integrity Rate** | `0` occurrences of `committed_quantity > total_quantity` or `collected_quantity > committed_quantity` | Core correctness proof |
+| **Donor Time-to-Publish** | Median mobile elapsed time from opening New Listing to `PUBLISHED` (target: <45s in UAT) | Determines real-world donor retention |
+| **Collection Completion Rate** | `COMPLETED reservations / ACCEPTED reservations` per cohort | Separates real rescue from ghost reservations |
+| **Verified Rescued Volume** | Sum of `collected_quantity` on `COMPLETED` reservations, **grouped by unit** | Honest impact reporting |
+| **Notification Outbox Delivery Rate** | `%` of outbox events delivered before `hold_expires_at` / `collection_deadline` | Measures operational reliability |
+
+---
+
+Before building Phase 1 UI, validate the assumptions in `docs/RISKS_AND_VALIDATION.md`; they also hold the pilot targets and stop conditions.
+
+---
+
+## 6. Legal & Operational Disclaimer Boundary
+
+A FoodLoop "Verified" badge certifies ONLY that FoodLoop administrators reviewed submitted registration documents at onboarding time. It does **not** imply Punjab Food Authority endorsement, ongoing physical kitchen inspection, or per-listing food-safety certification. Donors retain statutory responsibility for food condition at handover; recipient organizations retain responsibility for transport hygiene and onward distribution.

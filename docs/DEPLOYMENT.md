@@ -1,112 +1,49 @@
-# Deployment Runbook — FoodLoop on Vercel + Supabase
+# Deployment, Hosting & Operations Guide — FoodLoop
 
-This runbook walks you through deploying FoodLoop to production using **Supabase** (PostgreSQL + Realtime) and **Vercel** (Serverless API + React SPA).
+**Document Version:** 1.4 | **Date:** 2026-12-29 | **Target:** Punjab pilot
 
----
+## 1. Local development (no cloud accounts)
 
-## Step 1: Provision Supabase
+See `docs/MVP_FAST_TRACK.md`. Services from `docker-compose.yml`:
+- PostgreSQL 16 + PostGIS 3.4: `localhost:5432`
+- SeaweedFS S3 API: `localhost:8333` (buckets created on start; no anonymous access)
+- Mailpit: SMTP `localhost:1025`, inbox `http://localhost:8025`
 
-1. Create a new project at [supabase.com](https://supabase.com) (choose a region closest to your users, e.g., `ap-south-1` Mumbai or `me-central-1` for Pakistan).
-2. Navigate to **Project Settings → Database → Connection String (ORMs → Prisma)**:
-   - Copy the **Transaction Pooler** string (port `6543`, with `?pgbouncer=true`) → this is `DATABASE_URL`.
-   - Copy the **Direct / Session** string (port `5432`) → this is `DIRECT_URL`.
-   - *Tip:* URL-encode any special characters in your DB password (`@` → `%40`, `#` → `%23`, etc.).
-3. Navigate to **Project Settings → API**:
-   - Copy **Project URL** → `SUPABASE_URL` and `VITE_SUPABASE_URL`.
-   - Copy **anon public key** → `VITE_SUPABASE_ANON_KEY`.
-   - Copy **service_role secret key** → `SUPABASE_SERVICE_ROLE_KEY` (keep strictly server-side!).
+The compose file is for development only. Its default credentials must never reach a server.
 
----
+## 2. Pilot topology (one VM, ADR-020)
 
-## Step 2: Initialize Schema, RLS & Seed Data
-
-From your local machine with `backend/.env` populated:
-
-```bash
-npm install
-npm run prisma:generate -w backend
-npm run db:push -w backend
-npm run supabase:sql -w backend
-
-# Optional: load demo accounts (bakery@demo.com, hope@demo.com, etc.)
-npm run seed
+```text
+Internet -> Caddy (automatic TLS, :80/:443)
+              |-- /api/*  -> api:4000
+              |-- /*      -> web:3000
+            worker (no inbound port)
+            postgres (internal network only, volume on the VM)
+Files: Cloudflare R2 (private)    Email: Resend/SES    Backups: R2, separate bucket and key
 ```
 
-Verify in the Supabase Dashboard (**Table Editor**) that `users`, `listings`, `reservations`, and `notifications` exist and show **RLS Enabled**.
+- One 4 GiB VM. Build images in GitHub Actions, push to GHCR, pull on the VM. Never run `next build` on the VM.
+- `docker-compose.prod.yml` and Dockerfiles are written in T1.9 (not in this package yet).
+- Schema changes run from a one-off `migrate` container built with dev dependencies (`drizzle-kit` is one): `pnpm db:setup`.
+- Pick the region by measuring latency from the pilot city's mobile networks (for example Bangalore and Singapore) before committing.
+- Managed Postgres is the alternative if you do not want to operate backups. If it is Supabase, enable RLS with no permissive policies on every `public` table.
 
----
+## 3. Production settings checklist
+- `NODE_ENV=production`, fresh 64-hex secrets, different from each other; API refuses to start with a `replace-with` value.
+- Firewall: only 22 (key-only), 80, 443. Postgres is not published.
+- Real tile provider URL; SPF, DKIM, DMARC on the email domain.
+- Security headers and CORS limited to `WEB_ORIGIN`.
+- Container log rotation; `restart: unless-stopped`.
 
-## Step 3: Deploy to Vercel
+## 4. Cost
+Roughly the price of the VM plus a domain; storage and email can start on free tiers. Prices change: check vendor pages and PKR conversion before buying.
+Resend's free plan allows 100 emails a day, which is why new-listing alerts do not use email (ADR-023).
 
-1. Push your updated repository to GitHub.
-2. Go to [vercel.com/new](https://vercel.com/new) and import the GitHub repo.
-3. Leave the **Root Directory** as `./` (uses root `vercel.json`).
-4. Add the following **Environment Variables** in Vercel Project Settings:
+## 5. Release, backup and restore
+1. Release: `pg_dump` -> run migrate container -> pull new images -> `docker compose up -d` -> check `/api/v1/health/ready`.
+2. Nightly encrypted `pg_dump` to a separate R2 bucket, 14 daily + 8 weekly copies; weekly copy of the document bucket.
+3. Restore drill (Gate G3, then monthly): restore into a clean PostGIS container; check row counts, indexes, triggers, and a document checksum.
+4. Rollback: previous image tag. Migrations are forward-only, so make them backward-compatible.
 
-```env
-DATABASE_URL=postgresql://postgres.<ref>:<encoded_pass>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true
-DIRECT_URL=postgresql://postgres.<ref>:<encoded_pass>@aws-0-<region>.pooler.supabase.com:5432/postgres
-JWT_SECRET=<generate-with-openssl-rand-hex-32>
-CRON_SECRET=<generate-with-openssl-rand-hex-32>
-CLIENT_ORIGIN=https://<your-project>.vercel.app
-GEMINI_API_KEY=<your-gemini-api-key>
-GEMINI_MODEL=gemini-2.5-flash
-SUPABASE_URL=https://<ref>.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
-VITE_SUPABASE_URL=https://<ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<your-anon-key>
-```
-
-5. Click **Deploy**.
-
----
-
-## Step 4: Configure Frequent Expiry Cron (Free-Tier Friendly)
-
-Vercel Hobby tier runs `vercel.json` crons once per day. For **every-5-minute** expiry and 30-minute pickup reminders on the free tier, use **Supabase `pg_cron` + `pg_net`**:
-
-1. In Supabase Dashboard → **Database → Extensions**, enable `pg_cron` and `pg_net`.
-2. Open **SQL Editor** and run:
-
-```sql
-select cron.schedule(
-  'foodloop-expire-every-5m',
-  '*/5 * * * *',
-  $$
-  select net.http_get(
-    url := 'https://<your-project>.vercel.app/api/cron/expire',
-    headers := jsonb_build_object(
-      'Authorization', 'Bearer <YOUR_CRON_SECRET>'
-    )
-  );
-  $$
-);
-```
-
----
-
-## Step 5: Post-Deployment Verification
-
-```bash
-# 1. Health check
-curl https://<your-project>.vercel.app/api/health
-# Expected: {"ok":true}
-
-# 2. Public impact stats + Edge cache header check
-curl -i https://<your-project>.vercel.app/api/stats/impact
-# Expected: 200 OK with Cache-Control: public, s-maxage=60, stale-while-revalidate=120
-
-# 3. Cron auth check (should fail with 401)
-curl -i https://<your-project>.vercel.app/api/cron/expire
-
-# 4. Cron execution check (should return 200)
-curl -H "Authorization: Bearer <YOUR_CRON_SECRET>" https://<your-project>.vercel.app/api/cron/expire
-```
-
----
-
-## Troubleshooting
-
-- **Prisma `prepared statement already exists` error:** Ensure `DATABASE_URL` includes `?pgbouncer=true`.
-- **Interactive `$transaction` timeout on port `6543`:** Switch `DATABASE_URL` to Supabase's **Session Pooler** (port `5432`).
-- **Realtime toast not appearing:** Check browser console for Supabase WebSocket connection and verify `SUPABASE_SERVICE_ROLE_KEY` is set on Vercel.
+## 6. Monitoring
+External uptime check on `/api/v1/health/ready`; `WORKER_HEARTBEAT_URL` dead-man's switch (alerts if sweeps stop); daily look at `DEAD_LETTER` outbox rows and open disputes.

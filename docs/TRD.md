@@ -1,147 +1,74 @@
-# Technical Requirements Document (TRD) — FoodLoop v2.0
+# Technical Requirements Document (TRD) — FoodLoop
 
-## 1. System Architecture Evolution
-
-### 1.1 Current v1 Architecture (Incompatible with Vercel)
-- Long-running Express HTTP server (`server.listen()`)
-- Stateful `Socket.IO` WebSocket server bound to `http.Server`
-- In-process `node-cron` scheduler running `* * * * *`
-- In-memory `Set<string>` for 30-minute reminder deduplication
-- Direct `new PrismaClient()` instantiation without singleton reuse
-
-### 1.2 Target v2.0 Architecture (Vercel + Supabase Cloud-Native)
-
-```mermaid
-flowchart TB
-  subgraph Client["Browser (React 18 + Vite SPA on Vercel CDN)"]
-    UI["Donor & NGO Views + Leaflet Map + QR"]
-    TQ["TanStack Query Cache"]
-    RTClient["Supabase Realtime Client (Broadcast)"]
-  end
-
-  subgraph Vercel["Vercel Platform"]
-    API["Express Serverless Function (/api/*)"]
-    Cron["Vercel Cron / External Cron -> GET /api/cron/expire"]
-    EdgeCache["Vercel Edge Cache (/api/stats s-maxage=60)"]
-  end
-
-  subgraph Supabase["Supabase Cloud"]
-    Pooler["Supavisor Connection Pooler (Port 6543 / 5432)"]
-    PG[("PostgreSQL 15+ (RLS Enabled)")]
-    RTServer["Supabase Realtime Broadcast Engine"]
-  end
-
-  subgraph External["AI Provider"]
-    Gemini["Google Gemini API (gemini-2.5-flash)"]
-  end
-
-  UI -->|"HTTPS REST /api/* + Bearer JWT"| API
-  UI -->|"GET /api/stats"| EdgeCache
-  EdgeCache --> API
-  API -->|"Prisma Singleton"| Pooler
-  Pooler --> PG
-  API -->|"Publish Broadcast Events (Service Role)"| RTServer
-  RTServer -->|"WebSocket Push"| RTClient
-  RTClient -->|"Invalidate Queries + Toast"| TQ
-  API -->|"8s Timeout + Zod + Fallback"| Gemini
-  Cron -->|"Bearer CRON_SECRET"| API
-```
+**Document Version:** 1.5 | **Date:** 2026-12-29 | **Status:** Development-Ready Baseline  
+**Single Source of Truth Configs:** `configs/reservation_policy.yaml`, `configs/geospatial.yaml`, `configs/compliance_punjab.yaml`, `configs/agent.yaml`
 
 ---
 
-## 2. Deployment Topology Decision
+## 1. System Technical Goals
 
-### Recommended Topology: **Single Vercel Project (Unified Monorepo)**
-Deploy the entire repository as **one Vercel project** at the repo root:
-- **Static Frontend:** Vite builds `frontend/dist` and serves all non-`/api/*` routes (with SPA fallback to `index.html`).
-- **Serverless Backend:** `api/index.ts` (or `backend/api/index.ts`) exports the Express app (`createApp()`) handling all `/api/*` requests.
-
-**Why Unified Topology Wins:**
-1. **Same-Origin Requests:** Frontend calls `/api/*` directly—zero CORS preflight latency and zero third-party cookie/header issues.
-2. **Atomic Deployments:** Frontend and backend changes deploy together in a single preview URL per PR.
-3. **Zero Config Drift:** One set of Vercel environment variables.
-
-> **Fallback Support:** `frontend/src/lib/api.ts` will still read `import.meta.env.VITE_API_URL || ""` so the project can optionally be deployed as two separate Vercel projects if desired.
+FoodLoop's primary engineering challenge is **transactional inventory consistency under concurrent contention and hard time boundaries**, not UI complexity. Every technical choice prioritizes:
+1. **Correctness:** Strict ACID guarantees and DB-enforced invariants.
+2. **Zero-Cloud Portability:** Open-source developers and self-hosters must run the full stack via `docker compose up -d` without vendor lock-in.
+3. **Affordability for Pakistan Pilots:** Single-host cloud VM (`4 GiB RAM`, ~$24/mo) + optional managed PostgreSQL/S3 (~$49/mo total baseline).
+4. **Maintainability for one developer:** Strict TypeScript monorepo, modular monolith API, shared Zod contracts, automated CI quality gates.
 
 ---
 
-## 3. Technical Requirements by Subsystem
+## 2. Approved Technology Stack (Verified December 2026)
 
-### 3.1 Database & Connection Pooling (Supabase + Prisma)
-- **Schema:** Keep `url = env("DATABASE_URL")` and `directUrl = env("DIRECT_URL")` in `backend/prisma/schema.prisma`.
-- **Pooler Strategy:**
-  - `DATABASE_URL`: Supabase **Transaction Pooler** (`port 6543`, `?pgbouncer=true&connection_limit=1`) OR **Session Pooler** (`port 5432`) if interactive `$transaction` requires session mode.
-  - `DIRECT_URL`: Direct connection (`port 5432`) used exclusively for `prisma db push` / migrations.
-- **Singleton Pattern:** `backend/src/db.ts` MUST cache `PrismaClient` on `globalThis` to reuse connections across warm serverless invocations and local `tsx watch` reloads.
-- **Schema Migration (v2.0):** Add `reminderSentAt DateTime?` to `Reservation` and a composite index `@@index([status, deadline, category])` on `Listing`.
+| Layer | Technology & Version | Rationale | Alternatives Rejected for MVP |
+| :--- | :--- | :--- | :--- |
+| **Runtime & Package Manager** | Node.js 24 LTS (`.nvmrc: 24`), `pnpm >=10`, TypeScript `~5.9` strict | Unified ESM TypeScript across web, API, worker, and shared contracts | Bun (NestJS/pg native edge cases), Nx/Turborepo (unneeded overhead for 4 packages) |
+| **Web Frontend** | Next.js `16.x` (App Router, React 19, Turbopack), Tailwind CSS v4, `next-intl` | SSR/App Router, responsive PWA Web Push, built-in i18n/RTL path for Urdu | SPA-only Vite (weaker SEO/public compliance pages), React Native (doubles MVP effort) |
+| **Backend API** | NestJS `12.x` (`@nestjs/core >=12.7`), Modular Monolith | Structured DI, guards, pipes, OpenAPI 3.1, clear domain module isolation | Microservices (premature distributed complexity), raw Express (manual boilerplate) |
+| **Background Worker** | Standalone Node/NestJS worker container (`apps/worker`) | Portable outbox dispatcher + 60s expiry sweep using `FOR UPDATE SKIP LOCKED` | Supabase Cron Beta (vendor lock-in + beta risk), BullMQ + Redis (unneeded infra in MVP) |
+| **Database & Spatial Engine** | PostgreSQL `16` + PostGIS `3.4` | ACID transactions, `SELECT ... FOR UPDATE`, `CHECK` constraints, `ST_DWithin` | MongoDB/Firestore (poor relational audit & spatial reporting ergonomics) |
+| **ORM & SQL Strategy** | Drizzle ORM `>=0.45.2` (older releases have a SQL-identifier injection advisory, GHSA-gpj5-g38j-94v9) + Drizzle-Kit (`extensionsFilters: ["postgis"]`) + Explicit Parameterized SQL | Typed schema/migrations + full visibility into locks and PostGIS casts | Prisma (heavier runtime, less transparent raw locking control) |
+| **Auth Adapter (`AuthProvider`)** | `local_jwt` (MVP); `supabase` adapter deferred | One auth path to build and secure | Hard-coupling to Supabase Auth or Auth0 |
+| **Object Storage (`StorageProvider`)** | S3-Compatible API (`@aws-sdk/client-s3`) | One codebase supports SeaweedFS (local), Cloudflare R2, AWS S3 (ADR-019) | Proprietary storage SDKs |
+| **Mapping UI** | Leaflet with `maplibre-gl` + `@maplibre/maplibre-gl-leaflet` (the OpenFreeMap style is vector tiles), configurable style URL (`OpenFreeMap` / `MapTiler` / `Stadia`) | Lightweight on budget Android devices; spatial filtering stays in PostGIS | Public OSM tile server (violates OSM usage policy at prod scale), Google Maps (high SKU cost) |
+| **Notifications** | Transactional Outbox -> In-App DB + SMTP/Resend Email + PWA Web Push (VAPID) | Free Android alerts via Web Push + durable audit trail; email limited to account and transaction events | Socket.IO/WebSockets in MVP (at-most-once delivery risk), paid WhatsApp API on Day 1 |
+| **Testing & QA** | Vitest / Jest, Supertest, Playwright, k6, PostgreSQL Test Container | Covers pure domain rules, real DB race conditions, OWASP security, and load | Mocked-only DB tests (cannot prove lock/race correctness) |
 
-### 3.2 Real-Time Messaging (Replacing Socket.IO)
-- **Mechanism:** **Supabase Realtime Broadcast** (stateless pub/sub over Supabase's managed WebSocket infrastructure).
-- **Security Model:** Because `supabase/setup.sql` enables RLS with zero public policies and FoodLoop uses custom JWTs, do **not** use Postgres Changes on `anon` clients (which would require opening RLS). Instead:
-  - Backend publishes Broadcast events using `@supabase/supabase-js` initialized with `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`.
-  - Frontend subscribes using `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`.
-- **Channels & Events:**
-  - Channel `foodloop:public`:
-    - `listing:created` — payload: `{ id, title, quantityAvailable, unit, category }`
-    - `listing:updated` — payload: `{ id, status, quantityAvailable }`
-  - Channel `foodloop:user:<userId>`:
-    - `notification:new` — payload: `{ id, message, type, listingId }`
-    - `reservation:updated` — payload: `{ id, listingId, status }`
-- **Payload Minimization:** Broadcast payloads must contain only non-sensitive metadata/IDs needed to trigger TanStack Query invalidation and toast messages; full authenticated data is always fetched over JWT-protected `/api/*` endpoints.
-- **Graceful Degradation:** If `VITE_SUPABASE_URL` is not configured, the frontend silently falls back to TanStack Query polling (`refetchInterval: 30_000`) so the app still functions seamlessly.
-
-### 3.3 Scheduled Expiry & Pickup Reminders (Replacing `node-cron`)
-- **Endpoint:** `GET /api/cron/expire`
-- **Authentication:** Requires header `Authorization: Bearer <CRON_SECRET>`. Returns `401 Unauthorized` if missing or invalid. Returns `503` if `CRON_SECRET` is unset in production.
-- **Idempotency:** Safe to invoke concurrently or repeatedly. Uses atomic DB updates and checks `reminderSentAt: null` before creating 30-minute reminder notifications, then sets `reminderSentAt: new Date()`.
-- **Scheduling Options:**
-  - **Vercel Pro:** `vercel.json` cron (`* * * * *` or `*/5 * * * *`).
-  - **Vercel Hobby (Free Tier):** Vercel Hobby limits crons to once per day (`0 0 * * *`). To achieve 1–5 minute expiry resolution on free tier, configure either **Supabase `pg_cron` + `pg_net`** or an external free scheduler (e.g., cron-job.org / GitHub Actions) to call `GET https://<domain>/api/cron/expire` with the `CRON_SECRET` header every 5 minutes.
-
-### 3.4 AI/ML Service Requirements (`aiService.ts`)
-- **Model:** `gemini-2.5-flash` via `@google/genai`.
-- **Timeout Guard:** Wrap `ai.models.generateContent` in a strict **8,000 ms timeout** (`Promise.race` or `AbortController`) so Vercel's 10s Hobby function limit is never breached.
-- **Validation:** Retain strict Zod schema (`parsedListingSchema`) + deterministic `fallbackParseListing()`.
-- **Caching:** Add `res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")` on `GET /api/stats` so Vercel Edge caches impact statistics and AI summaries globally.
-
-### 3.5 Security & Rate Limiting
-- **HTTP Headers:** Add `helmet()` middleware in `backend/src/app.ts`.
-- **Production Secret Check:** In `backend/src/config.ts`, throw a fatal error on startup if `NODE_ENV === "production"` and `JWT_SECRET` is empty or equals `"change-me-in-production"`.
-- **Rate Limiting:** Apply `express-rate-limit` (or lightweight sliding-window middleware):
-  - `/api/ai/*`: max 20 requests / 15 minutes per IP/user.
-  - `/api/auth/login` & `/api/auth/register`: max 15 requests / 15 minutes per IP.
-  - Note: In serverless environments, in-memory rate limiters apply per warm instance (best-effort defense); document Upstash Redis / Supabase table backing as an optional upgrade for high-scale abuse prevention.
-- **CORS:** Allow `config.clientOrigin` (comma-separated list support for production + Vercel preview URLs).
-
-### 3.6 Geo-Query Performance
-- In `listingService.ts`, when `maxDistanceKm`, `lat`, and `lng` are provided, compute a lat/lng bounding box (`±deltaLat`, `±deltaLng`) and apply `lat: { gte, lte }, lng: { gte, lte }` inside the Prisma `where` clause before running exact Haversine filtering in JS.
+**Version policy (checked against npm on 2026-12-29):** stay on TypeScript 5.9, pnpm 10 and Vitest 4 through the pilot although newer majors exist. TypeScript 7 changes the compiler tooling that NestJS plugins rely on; upgrade deliberately, later.
 
 ---
 
-## 4. Environment Variable Matrix
+## 3. Non-Functional Technical Requirements (NFRs)
 
-| Variable | Scope | Required | Description |
-|---|---|---|---|
-| `DATABASE_URL` | Backend / Vercel | Yes | Supabase Postgres pooled connection URL |
-| `DIRECT_URL` | Backend / Local CI | Yes | Supabase Postgres direct URL (for `prisma db push`) |
-| `JWT_SECRET` | Backend / Vercel | Yes | 32+ char random secret for JWT signing |
-| `CRON_SECRET` | Backend / Vercel | Yes (Prod) | Secret bearer token protecting `/api/cron/expire` |
-| `CLIENT_ORIGIN` | Backend / Vercel | Yes | Allowed CORS origin(s), e.g., `https://foodloop.vercel.app` |
-| `GEMINI_API_KEY` | Backend / Vercel | Optional | Google Gemini API key (falls back deterministically if omitted) |
-| `GEMINI_MODEL` | Backend / Vercel | Optional | Default: `gemini-2.5-flash` |
-| `SUPABASE_URL` | Backend / Vercel | Optional* | Supabase project URL for server-side Realtime Broadcast |
-| `SUPABASE_SERVICE_ROLE_KEY` | Backend / Vercel | Optional* | Service role key for server-side Realtime Broadcast |
-| `VITE_API_URL` | Frontend / Vercel | Optional | Empty `""` for unified deploy; full backend URL for split deploy |
-| `VITE_SUPABASE_URL` | Frontend / Vercel | Optional* | Supabase project URL for client Realtime subscription |
-| `VITE_SUPABASE_ANON_KEY` | Frontend / Vercel | Optional* | Supabase anon key for client Realtime subscription |
+### NFR-01: Consistency & Concurrency
+- All reservation mutations execute inside `READ COMMITTED` transactions with explicit row locking (`SELECT ... FOR UPDATE`), `SET LOCAL lock_timeout = '3s'`, and `SET LOCAL statement_timeout = '5s'`.
+- Lock acquisition order is strictly `organizations` (recipient, on create) -> `donations` -> `reservations` (ADR-002; eliminates deadlocks and enforces the 3-hold cap atomically).
+- Database `CHECK` constraints enforce `0 <= collected_quantity <= committed_quantity <= total_quantity`, `collection_deadline <= food_expiry_at`, and `prepared_at < food_expiry_at`.
+- Time checks inside locking transactions use `statement_timestamp()`, not `NOW()` (ADR-025). Lock errors return `503 RESOURCE_BUSY`.
+- Every `POST /donations/:id/reservations` requires an `Idempotency-Key` header persisted in `idempotency_keys` (24-hour TTL; `422` on payload hash mismatch).
 
-*\*Required for live push updates; if omitted, frontend degrades cleanly to 30s polling.*
+### NFR-02: Security & OWASP API Top 10 Compliance
+- **Authentication:** All protected routes validate Bearer JWTs server-side via `AuthProvider`. If deployed on Supabase, deny-all RLS policies MUST block direct PostgREST table access.
+- **Authorization:** Every endpoint enforces system role + active `organization_members` membership + `organizations.verification_status === 'APPROVED'` + resource ownership (anti-BOLA).
+- **Input Hygiene:** Strict Zod validation pipes strip unknown fields (anti-BOPLA / mass assignment).
+- **Rate Limiting (starting values):** login 5/min per account+IP; register 5/hour/IP; password forgot 3/hour/account; reservation create 20/min per organisation; nearby 60/min/user; PIN 5 attempts per token. Do not limit authenticated users by IP alone: mobile carriers share addresses. In-memory counters are fine for one API instance.
+- **Browser session:** `refresh` and `logout` verify `Origin` equals `WEB_ORIGIN`; the refresh cookie is `Secure` in production.
+- **Secrets:** production start-up fails if any secret still begins with `replace-with`.
+- **File Uploads:** Magic-byte validation (`file-type`), strict allowlist (`image/jpeg`, `image/png`, `image/webp` for food; `+ application/pdf` for private docs), max 5 MB per file, uploads streamed through the API, `sharp` re-encoding for food photos (P1), all buckets private with signed URLs (`<= 300s` TTL).
 
----
+### NFR-03: Reliability & Background Processing
+- Deadline enforcement NEVER depends on background workers; SQL comparing both deadlines with `statement_timestamp()` enforces deadlines synchronously.
+- Outbox worker claims batches via `FOR UPDATE SKIP LOCKED` with a `120s` `locked_until` visibility timeout so crashed workers never leave rows stuck in `PROCESSING`.
+- Exponential backoff (`15s, 30s, 60s, 120s, 240s`) up to 5 attempts before transitioning to `DEAD_LETTER` and alerting ops.
 
-## 5. Non-Functional Requirements & Performance Budgets
+### NFR-04: Observability & Auditability
+- Structured JSON logs (`pino`) with `correlationId` (`X-Request-Id`) propagated across API, DB audit logs, and worker jobs.
+- Sensitive fields (`password`, `authorization`, `qrToken`, `fallbackPin`, `cookie`) strictly redacted in logger config.
+- Append-only database triggers prevent `UPDATE` or `DELETE` on `audit_logs` and `collection_events`.
+- Health endpoints: `GET /api/v1/health/live` (process liveness) and `GET /api/v1/health/ready` (Postgres + S3 reachability). The worker pings a heartbeat URL after each sweep.
 
-- **Bundle Size:** Frontend initial JS gzipped < 250 KB (code-split Leaflet & Recharts routes via `React.lazy` if bundle exceeds budget).
-- **API Response Time:** Non-AI endpoints < 300ms P95; AI Smart Fill < 3s P95 (hard cap 8s before fallback).
-- **Type Safety:** Zero TypeScript errors (`tsc --noEmit`) across both `backend` and `frontend`.
-- **Accessibility:** Keyboard navigable dialogs (`ReserveDialog`), ARIA labels on icon buttons (`NotificationBell`, `ThemeToggle`), WCAG AA contrast in light & dark themes.
+### NFR-05: Accessibility, Localization & Timezones
+- Persist all timestamps in UTC (`TIMESTAMPTZ`); render in `Asia/Karachi` (`PKT`, UTC+5) by default.
+- All UI copy routed through `next-intl` message catalogs so Urdu (`ur`, RTL) can be enabled cleanly without refactoring components.
+- WCAG 2.1 AA contrast, keyboard navigation, and 44x44px minimum mobile touch targets.
+
+### NFR-06: Recoverability
+- Daily automated PostgreSQL backups (`pg_dump` or Supabase Pro 7-day daily backups) + independent object-storage bucket sync/versioning.
+- Documented restore drill executed and verified prior to pilot launch (Gate G3).
