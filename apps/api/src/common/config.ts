@@ -30,3 +30,11 @@ export function getJwtAccessSecret(env: NodeJS.ProcessEnv = process.env): string
 export function getWebOrigin(env: NodeJS.ProcessEnv = process.env): string {
   return (env.WEB_ORIGIN ?? "http://localhost:3000").replace(/\/$/, "");
 }
+
+export function getCollectionTokenHmacSecret(env: NodeJS.ProcessEnv = process.env): string {
+  assertProductionSecretsValid(env);
+  return (
+    env.COLLECTION_TOKEN_HMAC_SECRET ??
+    "dev-only-hmac-secret-not-for-production-0000000000000000"
+  );
+}
