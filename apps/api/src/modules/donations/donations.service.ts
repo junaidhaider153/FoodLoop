@@ -19,6 +19,7 @@ import { AppException } from "../../common/app-exception.js";
 import { DATABASE_POOL } from "../../database/database.module.js";
 import { AuditService } from "../audit/audit.service.js";
 import type { AuthenticatedUser, UserOrgMembership } from "../auth/auth-provider.interface.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 
 const LOCK_TIMEOUT_SQL = "SET LOCAL lock_timeout = '3s'";
 const STATEMENT_TIMEOUT_SQL = "SET LOCAL statement_timeout = '5s'";
@@ -125,7 +126,8 @@ function mapDonationDto(
 export class DonationsService {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: pg.Pool,
-    private readonly auditService: AuditService
+    private readonly auditService: AuditService,
+    private readonly notificationsService: NotificationsService
   ) {}
 
   private isAdmin(user: AuthenticatedUser): boolean {
@@ -698,6 +700,15 @@ export class DonationsService {
         correlationId,
         beforeSummary: { status: donation.status },
         afterSummary: { status: published.status, publishedAt: toIso(published.published_at) },
+      });
+
+      // Atomically enqueue nearby-NGO in-app + Web Push alerts inside publish transaction (TDD §5.3 & §6)
+      await this.notificationsService.enqueueNearbyListingAlertsInTx(client, {
+        donationId: published.id,
+        pickupLocationId: published.pickup_location_id,
+        title: published.title,
+        totalQuantity: published.total_quantity,
+        quantityUnit: published.quantity_unit,
       });
 
       await client.query("COMMIT");

@@ -8,6 +8,7 @@ import { CollectionsModule } from "./modules/collections/collections.module.js";
 import { DiscoveryModule } from "./modules/discovery/discovery.module.js";
 import { DonationsModule } from "./modules/donations/donations.module.js";
 import { EmailModule } from "./modules/email/email.module.js";
+import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { ReservationsModule } from "./modules/reservations/reservations.module.js";
 import { StorageModule } from "./modules/storage/storage.module.js";
@@ -19,6 +20,7 @@ import { VerificationModule } from "./modules/verification/verification.module.j
     AuditModule,
     EmailModule,
     StorageModule,
+    NotificationsModule,
     AuthModule,
     OrganizationsModule,
     VerificationModule,

@@ -263,6 +263,19 @@ export const VerifyEmailBodySchema = z
   })
   .strict();
 
+export const CreatePushSubscriptionBodySchema = z
+  .object({
+    endpoint: z.string().trim().url().max(1000),
+    keys: z
+      .object({
+        p256dh: z.string().trim().min(10).max(500),
+        auth: z.string().trim().min(8).max(200),
+      })
+      .strict(),
+    userAgent: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
 export const UpdateMeBodySchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
