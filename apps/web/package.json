@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3000",
+    "prebuild": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(!fs.existsSync('../../packages/contracts/dist/index.js'))cp.execSync('pnpm --filter @foodloop/contracts build',{stdio:'inherit'})\"",
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "next typegen && tsc --noEmit",

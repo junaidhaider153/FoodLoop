@@ -9,10 +9,18 @@ import { DATABASE_POOL } from "../../database/database.module.js";
 import type { AuthenticatedUser } from "../auth/auth-provider.interface.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const COMPLIANCE_YAML_PATH = path.resolve(
-  __dirname,
-  "../../../../../configs/compliance_punjab.yaml"
-);
+
+function resolveComplianceYamlPath(): string {
+  const candidates = [
+    process.env.FOODLOOP_CONFIGS_DIR
+      ? path.resolve(process.env.FOODLOOP_CONFIGS_DIR, "compliance_punjab.yaml")
+      : null,
+    path.resolve(__dirname, "../../../../../configs/compliance_punjab.yaml"),
+    path.resolve(process.cwd(), "configs/compliance_punjab.yaml"),
+  ].filter((p): p is string => Boolean(p));
+
+  return candidates.find((p) => fs.existsSync(p)) ?? candidates[0]!;
+}
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -31,7 +39,7 @@ let cachedConfig: PunjabExportConfig | null = null;
 export function loadPunjabExportConfig(): PunjabExportConfig {
   if (cachedConfig) return cachedConfig;
 
-  const raw = fs.readFileSync(COMPLIANCE_YAML_PATH, "utf8");
+  const raw = fs.readFileSync(resolveComplianceYamlPath(), "utf8");
   const lines = raw.split(/\r?\n/);
 
   let columnsVerifiedAgainstGazette = false;

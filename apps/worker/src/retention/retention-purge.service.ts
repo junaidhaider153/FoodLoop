@@ -14,10 +14,18 @@ import type pg from "pg";
 import { WORKER_DATABASE_POOL } from "../database/worker-database.module.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const COMPLIANCE_YAML_PATH = path.resolve(
-  __dirname,
-  "../../../../configs/compliance_punjab.yaml"
-);
+
+function resolveComplianceYamlPath(): string {
+  const candidates = [
+    process.env.FOODLOOP_CONFIGS_DIR
+      ? path.resolve(process.env.FOODLOOP_CONFIGS_DIR, "compliance_punjab.yaml")
+      : null,
+    path.resolve(__dirname, "../../../../configs/compliance_punjab.yaml"),
+    path.resolve(process.cwd(), "configs/compliance_punjab.yaml"),
+  ].filter((p): p is string => Boolean(p));
+
+  return candidates.find((p) => fs.existsSync(p)) ?? candidates[0]!;
+}
 
 export const WORKER_S3_CLIENT = Symbol("WORKER_S3_CLIENT");
 
@@ -34,7 +42,7 @@ export interface RetentionPurgeSummary {
 }
 
 export function loadPunjabRetentionPolicy(): RetentionPolicyDays {
-  const raw = fs.readFileSync(COMPLIANCE_YAML_PATH, "utf8");
+  const raw = fs.readFileSync(resolveComplianceYamlPath(), "utf8");
   const rejectedMatch = raw.match(/rejected_application_documents_days:\s*(\d+)/);
   const suspendedMatch = raw.match(/closed_or_suspended_org_documents_days:\s*(\d+)/);
   const rejectedApplicationDays = rejectedMatch?.[1] ? Number(rejectedMatch[1]) : 90;
