@@ -33,17 +33,25 @@ function NavPill({
 }
 
 /**
- * Tactile neo-brutalist top bar with all `nav-*` links directly visible & clickable
- * at 360px mobile width (no hidden menu drawer blocking automated/keyboard navigation).
+ * Tactile neo-brutalist top bar:
+ * - Flush & borderless on the public landing page `/` (matching the poster aesthetic).
+ * - Preserves all `nav-*` `data-testid` links directly visible & clickable at 360px.
  */
 export function AppNav() {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname() ?? "/";
   const isAdmin = user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN";
+  const isCleanLandingNav = pathname === "/" && !user;
 
   return (
-    <header className="border-b-[3px] border-ink bg-cream">
-      <div className="mx-auto max-w-6xl space-y-2.5 px-3 py-3 sm:px-6">
+    <header
+      className={
+        isCleanLandingNav
+          ? "bg-cream"
+          : "border-b-[2.5px] border-ink bg-cream"
+      }
+    >
+      <div className="mx-auto max-w-[1240px] space-y-2.5 px-4 py-4 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link href="/" data-testid="nav-home" className="no-underline">
             <FoodLoopLogo size="md" />
@@ -53,7 +61,7 @@ export function AppNav() {
             <NavPill href="/help" label="Help" testId="nav-help" active={pathname === "/help"} />
             {loading ? (
               <span className="rounded-full border-2 border-ink bg-peach px-3 py-1 text-xs font-bold">
-                Checking session...
+                Checking...
               </span>
             ) : user ? (
               <>

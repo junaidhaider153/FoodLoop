@@ -41,9 +41,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <ToastProvider>
               <AppNav />
               <div className="flex-1">{children}</div>
-              <footer className="mt-12 border-t-[3px] border-ink bg-ink px-4 py-6 text-center text-sm font-semibold text-cream">
-                <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 sm:flex-row">
-                  <p className="font-display-heading text-lg tracking-wide text-gold">
+              <footer className="border-t-[3px] border-ink bg-ink px-4 py-5 text-center text-sm font-semibold text-cream">
+                <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-3 sm:flex-row">
+                  <p className="font-display text-lg normal-case tracking-wide text-gold">
                     FoodLoop · Punjab Pilot
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-bold">
