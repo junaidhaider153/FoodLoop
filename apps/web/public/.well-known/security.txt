@@ -1,0 +1,5 @@
+Contact: mailto:security@foodloop.pk
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: en, ur
+Policy: https://foodloop.pk/privacy
+Canonical: https://foodloop.pk/.well-known/security.txt

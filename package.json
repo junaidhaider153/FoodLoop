@@ -30,7 +30,8 @@
     "db:restore-drill": "node infra/scripts/verify-restore.mjs",
     "db:studio": "drizzle-kit studio",
     "build:contracts": "pnpm --filter @foodloop/contracts build",
-    "admin:create": "node scripts/admin-create.mjs"
+    "admin:create": "node scripts/admin-create.mjs",
+    "admin:erase-user": "node scripts/admin-erase-user.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

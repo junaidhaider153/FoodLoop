@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -22,6 +23,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <AuthProvider>
             <AppNav />
             {children}
+            <footer className="mt-8 border-t p-3 text-center text-xs">
+              <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-4">
+                <Link href="/privacy" data-testid="footer-privacy" className="underline">
+                  Privacy Notice (PECA)
+                </Link>
+                <Link href="/terms" data-testid="footer-terms" className="underline">
+                  Operational Terms
+                </Link>
+                <a href="/.well-known/security.txt" className="underline">
+                  Security Contact
+                </a>
+              </div>
+            </footer>
           </AuthProvider>
         </NextIntlClientProvider>
       </body>
