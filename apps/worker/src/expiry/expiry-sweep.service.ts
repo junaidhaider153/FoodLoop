@@ -22,6 +22,7 @@ export interface ExpirySweepSummary {
   expiredNoShows: number;
   escalatedDisputes: number;
   expiredListings: number;
+  expiryRiskNudges: number;
   deletedIdempotencyKeys: number;
   heartbeatPinged: boolean;
 }
@@ -482,6 +483,113 @@ export class ExpirySweepService {
   }
 
   /**
+   * Sends at-most-once deterministic IN_APP nudge to the listing creator when a PUBLISHED
+   * listing crosses >=50% of its pickup window with >40% stock still unreserved (T4.3).
+   * Atomically stamps `expiry_risk_nudge_sent_at` inside the DB transaction so repeated
+   * 60s sweeps or concurrent worker replicas never emit duplicate nudges.
+   */
+  private async sendExpiryRiskNudgeCandidate(
+    donationId: string,
+    correlationId: string
+  ): Promise<boolean> {
+    return this.withTx(async (client) => {
+      const donRes = await client.query<{
+        id: string;
+        donor_organization_id: string;
+        created_by: string;
+        title: string;
+        total_quantity: string;
+        committed_quantity: string;
+        quantity_unit: string;
+        published_at: Date | string | null;
+        collection_deadline: Date | string;
+        food_expiry_at: Date | string;
+        expiry_risk_nudge_sent_at: Date | string | null;
+        status: DonationStatus;
+      }>(
+        `SELECT id, donor_organization_id, created_by, title,
+                total_quantity, committed_quantity, quantity_unit,
+                published_at, collection_deadline, food_expiry_at,
+                expiry_risk_nudge_sent_at, status
+         FROM donations
+         WHERE id = $1
+         FOR UPDATE`,
+        [donationId]
+      );
+      const d = donRes.rows[0];
+      if (!d || d.status !== "PUBLISHED" || d.expiry_risk_nudge_sent_at !== null || !d.published_at) {
+        return false;
+      }
+
+      const nowRes = await client.query<{ now_ts: Date | string }>(
+        `SELECT statement_timestamp() AS now_ts`
+      );
+      const nowMs = new Date(nowRes.rows[0]!.now_ts).getTime();
+      const publishedMs = new Date(d.published_at).getTime();
+      const deadlineMs = new Date(d.collection_deadline).getTime();
+      const expiryMs = new Date(d.food_expiry_at).getTime();
+
+      if (deadlineMs <= nowMs || expiryMs <= nowMs || deadlineMs <= publishedMs) {
+        return false;
+      }
+
+      const total = Number(d.total_quantity);
+      const committed = Number(d.committed_quantity);
+      const remaining = Math.max(0, Number((total - committed).toFixed(3)));
+      const unreservedRatio = remaining / Math.max(0.001, total);
+      const elapsedRatio = (nowMs - publishedMs) / (deadlineMs - publishedMs);
+
+      if (elapsedRatio < 0.5 || unreservedRatio <= 0.4) {
+        return false;
+      }
+
+      const stamped = await client.query<{ id: string }>(
+        `UPDATE donations
+         SET expiry_risk_nudge_sent_at = statement_timestamp()
+         WHERE id = $1 AND expiry_risk_nudge_sent_at IS NULL
+         RETURNING id`,
+        [donationId]
+      );
+      if ((stamped.rowCount ?? 0) !== 1) {
+        return false;
+      }
+
+      const minsLeft = Math.max(1, Math.round((deadlineMs - nowMs) / 60_000));
+      await client.query(
+        `INSERT INTO notifications (user_id, event_type, entity_type, entity_id, title, body)
+         VALUES ($1, 'EXPIRY_RISK_TRIAGE', 'donation', $2, $3, $4)`,
+        [
+          d.created_by,
+          d.id,
+          `Expiry risk: "${d.title}" still has ${remaining} ${d.quantity_unit} unclaimed`,
+          `Over half of the pickup window has elapsed (${minsLeft} min left). Open Expiry Triage on My Listings to review outreach suggestions.`,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (
+           actor_id, organization_id, action, entity_type, entity_id, correlation_id,
+           reason, after_summary
+         )
+         VALUES (NULL, $1, 'EXPIRY_RISK_NUDGE_SENT', 'donation', $2, $3, $4, $5::jsonb)`,
+        [
+          d.donor_organization_id,
+          d.id,
+          correlationId,
+          "Deterministic expiry-risk threshold crossed (>=50% window elapsed, >40% unreserved)",
+          JSON.stringify({
+            remainingQuantity: remaining,
+            quantityUnit: d.quantity_unit,
+            minutesUntilDeadline: minsLeft,
+          }),
+        ]
+      );
+
+      return true;
+    });
+  }
+
+  /**
    * Executes one full idempotent expiry sweep pass (TDD §5.1).
    */
   async runSweep(batchSize = DEFAULT_BATCH_SIZE): Promise<ExpirySweepSummary> {
@@ -490,6 +598,7 @@ export class ExpirySweepService {
     let expiredNoShows = 0;
     let escalatedDisputes = 0;
     let expiredListings = 0;
+    let expiryRiskNudges = 0;
 
     // 1. Read unlocked candidate IDs for unanswered REQUESTED holds
     const holdCandidates = await this.pool.query<{ id: string; donation_id: string }>(
@@ -563,6 +672,27 @@ export class ExpirySweepService {
       expiredHolds += res.holdsExpired;
     }
 
+    // 4b. Read unlocked candidate IDs for at-most-once deterministic expiry-risk IN_APP nudges (T4.3)
+    const expiryRiskCandidates = await this.pool.query<{ id: string }>(
+      `SELECT id
+       FROM donations
+       WHERE status = 'PUBLISHED'
+         AND expiry_risk_nudge_sent_at IS NULL
+         AND published_at IS NOT NULL
+         AND collection_deadline > NOW()
+         AND food_expiry_at > NOW()
+         AND ((total_quantity - committed_quantity) / NULLIF(total_quantity, 0)) > 0.40
+         AND EXTRACT(EPOCH FROM (NOW() - published_at)) >=
+             0.50 * EXTRACT(EPOCH FROM (collection_deadline - published_at))
+       ORDER BY collection_deadline ASC
+       LIMIT $1`,
+      [batchSize]
+    );
+    for (const d of expiryRiskCandidates.rows) {
+      const nudged = await this.sendExpiryRiskNudgeCandidate(d.id, correlationId);
+      if (nudged) expiryRiskNudges += 1;
+    }
+
     // 5. Batched expired idempotency_keys cleanup
     const deletedIdempotencyKeys = await this.cleanupExpiredIdempotencyKeys();
 
@@ -574,6 +704,7 @@ export class ExpirySweepService {
       expiredNoShows,
       escalatedDisputes,
       expiredListings,
+      expiryRiskNudges,
       deletedIdempotencyKeys,
       heartbeatPinged,
     };

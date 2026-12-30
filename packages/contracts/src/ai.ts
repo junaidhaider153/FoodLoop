@@ -101,6 +101,12 @@ export const ExpiryRiskRecommendationSchema = z.object({
 });
 export type ExpiryRiskRecommendation = z.infer<typeof ExpiryRiskRecommendationSchema>;
 
+export const LlmTriageEnrichmentSchema = z.object({
+  summary: z.string().trim().min(5).max(600),
+  recommendations: z.array(ExpiryRiskRecommendationSchema).min(1).max(4),
+});
+export type LlmTriageEnrichment = z.infer<typeof LlmTriageEnrichmentSchema>;
+
 export const ExpiryRiskTriageResponseSchema = z.object({
   donationId: z.string().uuid(),
   riskLevel: ExpiryRiskLevelSchema,
