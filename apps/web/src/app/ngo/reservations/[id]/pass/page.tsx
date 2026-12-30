@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useMemo, useState, type FormEvent } from "react";
 import { canIssuePickupPass, canOpenDispute } from "@foodloop/contracts";
 import {
@@ -28,6 +29,7 @@ import { useHandover } from "@/hooks/use-handover";
 import { generateQrMatrix } from "@/lib/qr-svg";
 
 export default function NgoPickupPassPage() {
+  const t = useTranslations("ngo.pass");
   const params = useParams<{ id: string }>();
   const reservationId = typeof params?.id === "string" ? params.id : "";
   const { user, loading: authLoading } = useAuth();
@@ -43,15 +45,15 @@ export default function NgoPickupPassPage() {
     [h.pass]
   );
 
-  if (authLoading || h.loading) return <LoadingState label="Loading pickup pass..." cards={1} />;
-  if (!user) return <AuthRequiredState message="Sign in as the Recipient Organization to manage pickup passes." />;
+  if (authLoading || h.loading) return <LoadingState label={t("loading")} cards={1} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
   if (!h.reservation) {
     return (
       <ErrorState
-        title="Reservation not found"
-        message={h.error ?? "We could not load this reservation."}
+        title={t("notFoundTitle")}
+        message={h.error ?? t("notFoundMessage")}
         backHref="/ngo/reservations"
-        backLabel="Back to Reservations"
+        backLabel={t("backToReservations")}
       />
     );
   }
@@ -68,7 +70,7 @@ export default function NgoPickupPassPage() {
   const handleIssuePass = async () => {
     const issued = await h.issuePass();
     if (issued) {
-      showToast(`Pickup PIN ${issued.fallbackPin} ready to share with driver`);
+      showToast(t("toastPinReady", { pin: issued.fallbackPin }));
     }
   };
 
@@ -81,8 +83,8 @@ export default function NgoPickupPassPage() {
     if (res) {
       showToast(
         res.status === "COMPLETED"
-          ? "Pickup COMPLETED!"
-          : `Reservation moved to ${res.status}`
+          ? t("toastCompleted")
+          : t("toastMoved", { status: res.status })
       );
     }
   };
@@ -92,7 +94,7 @@ export default function NgoPickupPassPage() {
     const ok = await h.openDispute(disputeReason.trim());
     if (ok) {
       setDisputeReason("");
-      showToast("Dispute opened for admin review");
+      showToast(t("toastDispute"));
     }
   };
 
@@ -100,12 +102,12 @@ export default function NgoPickupPassPage() {
     <main className="overflow-x-clip">
       <PageBanner
         tone="gold"
-        badge={<Badge tone="ink">Delegated Two-Party Handover</Badge>}
-        title="Driver Pickup Pass"
-        subtitle="Generate a single-use 6-digit PIN + QR ticket for your driver, then confirm receipt after handover."
+        badge={<Badge tone="ink">{t("badge")}</Badge>}
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           <ButtonLink href="/ngo/reservations" variant="cream" size="sm">
-            Back to Reservations
+            {t("backToReservations")}
           </ButtonLink>
         }
       />
@@ -118,16 +120,18 @@ export default function NgoPickupPassPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip status={r.status} data-testid="handover-status" />
-              {r.status === "COMPLETED" && <Stamp label="Completed" tone="avail" size="sm" />}
+              {r.status === "COMPLETED" && (
+                <Stamp label={t("completedStamp")} tone="avail" size="sm" />
+              )}
             </div>
-            <CountdownPill targetIso={r.collectionDeadline} prefix="Pickup:" />
+            <CountdownPill targetIso={r.collectionDeadline} prefix={t("pickupPrefix")} />
           </div>
           <div>
             <h2 className="text-3xl text-ink">
               {r.donationTitle} — {r.requestedQuantity} {r.quantityUnit}
             </h2>
             <p className="mt-1 text-xs font-bold text-ink/80">
-              Food Donor: {r.donorDisplayName} · Deadline:{" "}
+              {t("foodDonor")} {r.donorDisplayName} · {t("deadline")}{" "}
               {new Date(r.collectionDeadline).toLocaleString()}
             </p>
           </div>
@@ -136,7 +140,7 @@ export default function NgoPickupPassPage() {
               data-testid="pickup-exact-address"
               className="rounded-[16px] border-2 border-ink bg-gold p-3 text-xs font-bold text-ink"
             >
-              <strong className="uppercase">Exact Pickup Address:</strong>{" "}
+              <strong className="uppercase">{t("exactAddressLabel")}</strong>{" "}
               {r.pickupLocation.exactAddress}, {r.pickupLocation.city}
               {r.pickupLocation.pickupInstructions
                 ? ` — ${r.pickupLocation.pickupInstructions}`
@@ -150,10 +154,8 @@ export default function NgoPickupPassPage() {
             <Card tone="cream" className="space-y-4 shadow-brutal-xl">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-3xl text-ink">Single-Use Driver Pass</h2>
-                  <p className="text-xs font-semibold text-ink/75">
-                    Drivers need zero FoodLoop accounts — share the 6-digit PIN or QR ticket.
-                  </p>
+                  <h2 className="text-3xl text-ink">{t("singleUseTitle")}</h2>
+                  <p className="text-xs font-semibold text-ink/75">{t("singleUseDesc")}</p>
                 </div>
                 <Button
                   variant="gold"
@@ -162,10 +164,10 @@ export default function NgoPickupPassPage() {
                   onClick={() => void handleIssuePass()}
                 >
                   {h.busy
-                    ? "Generating..."
+                    ? t("generating")
                     : h.pass
-                      ? "Rotate Pickup Pass"
-                      : "Generate Pickup Pass"}
+                      ? t("rotatePass")
+                      : t("generatePass")}
                 </Button>
               </div>
 
@@ -174,9 +176,8 @@ export default function NgoPickupPassPage() {
                   data-testid="pickup-pass-card"
                   className="overflow-hidden rounded-[24px] border-[2.5px] border-ink bg-gold shadow-brutal-lg"
                 >
-                  {/* Ticket Top Half: Giant Anton 6-Digit PIN */}
                   <div className="p-6 text-center">
-                    <Badge tone="ink">One-Time Driver Code</Badge>
+                    <Badge tone="ink">{t("oneTimeCode")}</Badge>
                     <p
                       dir="ltr"
                       data-testid="pickup-pass-pin"
@@ -185,14 +186,12 @@ export default function NgoPickupPassPage() {
                       {h.pass.fallbackPin}
                     </p>
                     <p className="mt-1 text-xs font-extrabold uppercase text-ink/80">
-                      Show this 6-digit PIN to the donor at handover
+                      {t("showPinHint")}
                     </p>
                   </div>
 
-                  {/* Perforated Ticket Divider */}
                   <div className="border-t-[3px] border-dashed border-ink" />
 
-                  {/* Ticket Bottom Half: Framed QR + WhatsApp Share */}
                   <div className="space-y-4 bg-cream p-5">
                     {qrMatrix && (
                       <div className="flex flex-col items-center gap-2">
@@ -200,7 +199,7 @@ export default function NgoPickupPassPage() {
                           <svg
                             data-testid="pickup-pass-qr"
                             role="img"
-                            aria-label="Delegated pickup pass QR code"
+                            aria-label={t("oneTimeCode")}
                             viewBox={`0 0 ${qrMatrix.length + 8} ${qrMatrix.length + 8}`}
                             className="h-44 w-44"
                           >
@@ -222,20 +221,20 @@ export default function NgoPickupPassPage() {
                           </svg>
                         </div>
                         <p className="text-[11px] font-extrabold uppercase text-ink/75">
-                          Opaque single-use QR (zero PII embedded)
+                          {t("opaqueQrHint")}
                         </p>
                       </div>
                     )}
 
                     <div className="rounded-[14px] border-2 border-ink bg-peach p-2.5 text-xs font-semibold">
                       <p className="break-all">
-                        Token:{" "}
+                        {t("tokenLabel")}{" "}
                         <code dir="ltr" data-testid="pickup-pass-token">
                           {h.pass.qrToken}
                         </code>
                       </p>
                       <p className="mt-1 text-ink/75">
-                        Valid until: {new Date(h.pass.expiresAt).toLocaleString()}
+                        {t("validUntil")} {new Date(h.pass.expiresAt).toLocaleString()}
                       </p>
                     </div>
 
@@ -249,7 +248,7 @@ export default function NgoPickupPassPage() {
                         data-testid="pickup-pass-whatsapp"
                         className="w-full"
                       >
-                        Share Pass to Driver via WhatsApp
+                        {t("shareWhatsapp")}
                       </ButtonLink>
                     )}
                   </div>
@@ -259,90 +258,79 @@ export default function NgoPickupPassPage() {
           </Reveal>
         )}
 
-        {r.donorConfirmedHandoverAt && (
-          <Reveal>
+        {canConfirmReceipt && (
+          <Reveal delayMs={80}>
             <Card tone="sage" className="space-y-4 shadow-brutal-xl">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <Badge tone="avail">Step 2 · Receipt Confirmation</Badge>
-                  <h2 className="text-3xl text-ink">Confirm Food Receipt</h2>
-                </div>
-                {r.status === "COMPLETED" && <Stamp label="Completed" tone="avail" />}
+              <div className="space-y-1">
+                <Badge tone="gold">{t("receiptStepBadge")}</Badge>
+                <h2 className="text-3xl text-ink">{t("receiptTitle")}</h2>
+                <p className="text-xs font-bold text-ink/80">
+                  {t("receiptBody", {
+                    qty: r.donorReportedQuantity ?? r.requestedQuantity,
+                    unit: r.quantityUnit,
+                  })}
+                </p>
               </div>
-
-              <p className="text-xs font-bold text-ink/80">
-                Donor confirmed handover at {new Date(r.donorConfirmedHandoverAt).toLocaleString()}
-                {r.donorReportedQuantity
-                  ? ` — reported quantity: ${r.donorReportedQuantity} ${r.quantityUnit}`
-                  : ""}
-                .
-              </p>
-
-              {canConfirmReceipt ? (
-                <form onSubmit={(e) => void handleReceiptSubmit(e)} className="space-y-3">
-                  <FieldLabel label={`Actual Quantity Received (${r.quantityUnit})`}>
-                    <Input
-                      type="number"
-                      required
-                      step="any"
-                      min="0.001"
-                      max={r.requestedQuantity}
-                      data-testid="recipient-confirm-qty"
-                      value={effectiveReceiptQty}
-                      onChange={(e) => setReceiptQty(e.target.value)}
-                    />
-                  </FieldLabel>
-                  <FieldLabel label="Receipt Notes" hint="Optional">
-                    <Input
-                      type="text"
-                      data-testid="recipient-confirm-notes"
-                      value={receiptNotes}
-                      onChange={(e) => setReceiptNotes(e.target.value)}
-                      placeholder="Condition / temperature check"
-                    />
-                  </FieldLabel>
-                  <Button
-                    type="submit"
-                    variant="forest"
-                    size="lg"
-                    disabled={h.busy}
-                    data-testid="recipient-confirm-submit"
-                    className="w-full"
-                  >
-                    {h.busy ? "Confirming..." : "Confirm Receipt & Complete Pickup"}
-                  </Button>
-                </form>
-              ) : (
-                <div className="rounded-[16px] border-2 border-ink bg-cream p-3 text-sm font-extrabold">
-                  Final recorded collected quantity: {r.collectedQuantity} {r.quantityUnit}
-                </div>
-              )}
+              <form onSubmit={(e) => void handleReceiptSubmit(e)} className="space-y-3">
+                <FieldLabel label={t("receivedQtyLabel", { unit: r.quantityUnit })}>
+                  <Input
+                    type="number"
+                    dir="ltr"
+                    required
+                    step="any"
+                    min="0.001"
+                    max={r.requestedQuantity}
+                    data-testid="recipient-confirm-qty"
+                    value={effectiveReceiptQty}
+                    onChange={(e) => setReceiptQty(e.target.value)}
+                  />
+                </FieldLabel>
+                <FieldLabel label={t("receiptNotesLabel")} hint={t("optionalHint")}>
+                  <Input
+                    type="text"
+                    data-testid="recipient-confirm-notes"
+                    value={receiptNotes}
+                    onChange={(e) => setReceiptNotes(e.target.value)}
+                  />
+                </FieldLabel>
+                <Button
+                  type="submit"
+                  variant="forest"
+                  size="lg"
+                  disabled={h.busy}
+                  data-testid="recipient-confirm-submit"
+                  className="w-full"
+                >
+                  {h.busy ? t("confirmingReceipt") : t("confirmReceiptBtn")}
+                </Button>
+              </form>
             </Card>
           </Reveal>
         )}
 
         {disputeAllowed && (
-          <Card tone="peach">
+          <Card tone="peach" className="space-y-3">
+            <h2 className="text-2xl text-ink">{t("disputeTitle")}</h2>
             <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-3">
-              <h2 className="text-2xl text-ink">Report Handover Issue</h2>
-              <FieldLabel label="Reason" hint="Minimum 10 characters">
+              <FieldLabel label={t("disputeReasonLabel")} hint={t("disputeReasonHint")}>
                 <Textarea
                   required
-                  minLength={10}
+                  minLength={5}
+                  rows={2}
                   data-testid="dispute-reason"
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
-                  rows={2}
+                  placeholder={t("disputePlaceholder")}
                 />
               </FieldLabel>
               <Button
                 type="submit"
                 variant="danger"
                 size="sm"
-                disabled={h.busy}
+                disabled={h.busy || disputeReason.trim().length < 5}
                 data-testid="dispute-submit"
               >
-                Open Dispute
+                {t("openDisputeBtn")}
               </Button>
             </form>
           </Card>

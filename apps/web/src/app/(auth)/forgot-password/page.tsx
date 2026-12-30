@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import {
   Badge,
@@ -15,6 +16,7 @@ import {
 import { apiClient, ApiError } from "@/lib/api-client";
 
 export default function ForgotPasswordPage() {
+  const t = useTranslations("auth.forgot");
   const [email, setEmail] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export default function ForgotPasswordPage() {
       await apiClient.forgotPassword(email);
       setDone(true);
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Request failed.");
+      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : t("errorFallback"));
     } finally {
       setBusy(false);
     }
@@ -39,24 +41,21 @@ export default function ForgotPasswordPage() {
       <Reveal>
         <Card tone="peach" className="space-y-5 shadow-brutal-xl sm:p-8">
           <div className="space-y-2">
-            <Badge tone="ink">Account Recovery</Badge>
-            <h1 className="text-4xl text-ink sm:text-5xl">Forgot password</h1>
-            <p className="text-sm font-semibold text-ink/80">
-              We&apos;ll send a single-use password reset link if your email is registered.
-            </p>
+            <Badge tone="ink">{t("badge")}</Badge>
+            <h1 className="text-4xl text-ink sm:text-5xl">{t("title")}</h1>
+            <p className="text-sm font-semibold text-ink/80">{t("subtitle")}</p>
           </div>
 
           {error && <ErrorBanner message={error} />}
 
           {done ? (
-            <NoticeBanner data-testid="forgot-sent">
-              If an account exists for that email, a single-use password reset link has been sent.
-            </NoticeBanner>
+            <NoticeBanner data-testid="forgot-sent">{t("sentNotice")}</NoticeBanner>
           ) : (
             <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-              <FieldLabel label="Email">
+              <FieldLabel label={t("emailLabel")}>
                 <Input
                   type="email"
+                  dir="ltr"
                   required
                   autoComplete="email"
                   data-testid="forgot-email"
@@ -73,14 +72,14 @@ export default function ForgotPasswordPage() {
                 data-testid="forgot-submit"
                 className="w-full"
               >
-                {busy ? "Sending..." : "Send reset link"}
+                {busy ? t("submitting") : t("submit")}
               </Button>
             </form>
           )}
 
           <p className="border-t-2 border-ink/15 pt-4 text-xs font-bold">
             <Link href="/login" className="underline hover:text-forest">
-              Back to sign in
+              {t("backToSignIn")}
             </Link>
           </p>
         </Card>

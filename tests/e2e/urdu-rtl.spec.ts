@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Phase 4 T4.4 — Urdu RTL Catalogue & 360px Mobile Viewport Integrity", () => {
-  test("switches cleanly between EN (LTR) and Urdu (RTL), persists across reload, and keeps zero horizontal overflow at 360px", async ({
+const URDU_SCRIPT_RE = /[\u0600-\u06FF]/;
+
+test.describe("Phase 4 T4.4 — Full Urdu RTL Translations & 360px Mobile Viewport Integrity", () => {
+  test("renders Urdu script in main h1 across all public, auth, legal & 404 routes with zero horizontal overflow at 360px", async ({
     page,
   }) => {
     await page.goto("/");
@@ -19,11 +21,27 @@ test.describe("Phase 4 T4.4 — Urdu RTL Catalogue & 360px Mobile Viewport Integ
     await expect(page.getByTestId("nav-login")).toHaveText("لاگ ان");
     await expect(page.getByTestId("footer-help")).toHaveText("رہنمائی اور مدد");
 
-    // Verify SSR cookie persistence across reload & zero horizontal overflow across key routes at 360x800
-    for (const route of ["/", "/help", "/login", "/privacy"]) {
+    // Verify actual Urdu script in h1 + zero horizontal overflow across EVERY public/auth/legal/404 route
+    const rtlRoutes = [
+      "/",
+      "/login",
+      "/register",
+      "/help",
+      "/privacy",
+      "/terms",
+      "/does-not-exist",
+    ];
+
+    for (const route of rtlRoutes) {
       await page.goto(route);
       await expect(page.locator("html")).toHaveAttribute("lang", "ur");
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+
+      const h1Text = (await page.locator("h1").first().innerText()).trim();
+      expect(
+        h1Text,
+        `Expected Urdu script in main <h1> on ${route}, got: "${h1Text}"`
+      ).toMatch(URDU_SCRIPT_RE);
 
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
@@ -35,7 +53,7 @@ test.describe("Phase 4 T4.4 — Urdu RTL Catalogue & 360px Mobile Viewport Integ
       ).toBeLessThanOrEqual(overflow.innerWidth + 1);
     }
 
-    // Switch back to English LTR
+    // Switch back to English LTR cleanly
     await page.getByTestId("locale-switcher").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator("html")).toHaveAttribute("dir", "ltr");

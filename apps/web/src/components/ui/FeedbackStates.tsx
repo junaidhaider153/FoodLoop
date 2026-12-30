@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button, ButtonLink } from "./Button";
 import { Card, type CardTone } from "./Card";
@@ -31,22 +34,27 @@ export function SkeletonCard({
 }
 
 export function LoadingState({
-  label = "Loading the loop...",
+  label,
   cards = 3,
 }: {
   label?: string;
   cards?: number;
 }) {
+  const t = useTranslations("feedback");
+  const resolvedLabel = label ?? t("loadingDefault");
+
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:py-12">
       <Card tone="gold" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <FoodLoopLogo size="lg" />
+          <div dir="ltr">
+            <FoodLoopLogo size="lg" />
+          </div>
           <span className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-xs font-extrabold uppercase">
-            Syncing live stock
+            {t("syncingLiveStock")}
           </span>
         </div>
-        <h1 className="text-4xl text-ink sm:text-5xl">{label}</h1>
+        <h1 className="text-4xl text-ink sm:text-5xl">{resolvedLabel}</h1>
         <div className="relative h-3.5 w-full overflow-hidden rounded-full border-2 border-ink bg-cream">
           <div className="h-full w-2/5 rounded-full bg-forest animate-fl-bar-slide" />
         </div>
@@ -98,11 +106,11 @@ export function NoticeBanner({
 }
 
 export function ErrorState({
-  title = "Something went off the loop",
+  title,
   message,
   onRetry,
   backHref = "/",
-  backLabel = "Back to home",
+  backLabel,
 }: {
   title?: string;
   message: string;
@@ -110,28 +118,29 @@ export function ErrorState({
   backHref?: string;
   backLabel?: string;
 }) {
+  const t = useTranslations("feedback");
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <div className="relative">
         <span
           aria-hidden="true"
-          className="absolute -right-2 -top-4 z-10 rotate-6 rounded-full border-[2.5px] border-ink bg-urgent px-4 py-1 font-display-heading text-base text-cream shadow-brutal-sm"
+          className="absolute end-0 -top-4 z-10 rotate-6 rounded-full border-[2.5px] border-ink bg-urgent px-4 py-1 font-display-heading text-base text-cream shadow-brutal-sm"
         >
-          Something broke
+          {t("somethingBroke")}
         </span>
         <Card tone="orange" className="space-y-4 pt-8 shadow-brutal-xl">
-          <h1 className="text-5xl text-ink sm:text-6xl">{title}</h1>
+          <h1 className="text-5xl text-ink sm:text-6xl">{title ?? t("errorTitleDefault")}</h1>
           <p className="rounded-[16px] border-2 border-ink bg-cream p-3 text-sm font-bold text-ink">
             {message}
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             {onRetry && (
               <Button variant="gold" size="lg" onClick={onRetry}>
-                Try again
+                {t("tryAgain")}
               </Button>
             )}
             <ButtonLink href={backHref} variant="cream" size="lg">
-              {backLabel}
+              {backLabel ?? t("backToHome")}
             </ButtonLink>
           </div>
         </Card>
@@ -165,25 +174,24 @@ export function EmptyState({
   );
 }
 
-export function AuthRequiredState({
-  message = "Please sign in to access this workspace.",
-}: {
-  message?: string;
-}) {
+export function AuthRequiredState({ message }: { message?: string }) {
+  const t = useTranslations("feedback");
   return (
     <main className="mx-auto max-w-xl px-4 py-12">
       <Card tone="sage" className="space-y-4 text-center shadow-brutal-xl">
         <span className="inline-block rounded-full border-2 border-ink bg-gold px-3.5 py-0.5 text-xs font-extrabold uppercase">
-          Verified Access
+          {t("verifiedAccess")}
         </span>
-        <h1 className="text-5xl text-ink">Sign in required</h1>
-        <p className="text-sm font-semibold text-ink/85">{message}</p>
+        <h1 className="text-5xl text-ink">{t("signInRequired")}</h1>
+        <p className="text-sm font-semibold text-ink/85">
+          {message ?? t("signInDefaultMessage")}
+        </p>
         <div className="flex flex-wrap justify-center gap-3 pt-1">
           <ButtonLink href="/login" variant="gold" size="lg">
-            Sign in
+            {t("signIn")}
           </ButtonLink>
           <ButtonLink href="/register" variant="forest" size="lg">
-            Create account
+            {t("createAccount")}
           </ButtonLink>
         </div>
       </Card>

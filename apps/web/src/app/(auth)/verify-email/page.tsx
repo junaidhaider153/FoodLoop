@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Suspense, useState, type FormEvent } from "react";
 import {
   Badge,
@@ -18,6 +19,7 @@ import {
 import { apiClient, ApiError } from "@/lib/api-client";
 
 function VerifyEmailForm() {
+  const t = useTranslations("auth.verify");
   const params = useSearchParams();
   const [token, setToken] = useState(params.get("token") ?? "");
   const [verified, setVerified] = useState(false);
@@ -32,7 +34,7 @@ function VerifyEmailForm() {
       await apiClient.verifyEmail(token);
       setVerified(true);
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Verification failed.");
+      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : t("errorFallback"));
     } finally {
       setBusy(false);
     }
@@ -43,28 +45,27 @@ function VerifyEmailForm() {
       <Reveal>
         <Card tone="sage" className="space-y-5 shadow-brutal-xl sm:p-8">
           <div className="space-y-2">
-            <Badge tone="gold">Email Verification</Badge>
-            <h1 className="text-4xl text-ink sm:text-5xl">Verify your email</h1>
-            <p className="text-sm font-semibold text-ink/80">
-              Confirm your single-use verification token to activate email alerts.
-            </p>
+            <Badge tone="gold">{t("badge")}</Badge>
+            <h1 className="text-4xl text-ink sm:text-5xl">{t("title")}</h1>
+            <p className="text-sm font-semibold text-ink/80">{t("subtitle")}</p>
           </div>
 
           {error && <ErrorBanner message={error} />}
 
           {verified ? (
             <div className="space-y-4">
-              <Stamp label="Verified" tone="avail" />
-              <NoticeBanner data-testid="verify-success">Email verified cleanly.</NoticeBanner>
+              <Stamp label={t("stamp")} tone="avail" />
+              <NoticeBanner data-testid="verify-success">{t("successNotice")}</NoticeBanner>
               <ButtonLink href="/onboarding" variant="forest" size="lg" className="w-full">
-                Continue to onboarding
+                {t("continueOnboarding")}
               </ButtonLink>
             </div>
           ) : (
             <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-              <FieldLabel label="Verification Token">
+              <FieldLabel label={t("tokenLabel")}>
                 <Input
                   type="text"
+                  dir="ltr"
                   required
                   data-testid="verify-token"
                   value={token}
@@ -79,7 +80,7 @@ function VerifyEmailForm() {
                 data-testid="verify-submit"
                 className="w-full"
               >
-                {busy ? "Verifying..." : "Verify email"}
+                {busy ? t("submitting") : t("submit")}
               </Button>
             </form>
           )}
@@ -90,8 +91,9 @@ function VerifyEmailForm() {
 }
 
 export default function VerifyEmailPage() {
+  const t = useTranslations("auth.verify");
   return (
-    <Suspense fallback={<LoadingState label="Loading verification..." cards={1} />}>
+    <Suspense fallback={<LoadingState label={t("loading")} cards={1} />}>
       <VerifyEmailForm />
     </Suspense>
   );

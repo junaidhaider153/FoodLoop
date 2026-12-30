@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   Badge,
@@ -23,20 +24,22 @@ import { useAdminDisputes } from "@/hooks/use-admin-disputes";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function AdminDisputesPage() {
+  const t = useTranslations("admin.disputes");
+  const ta = useTranslations("admin");
   const { user, loading: authLoading } = useAuth();
   const q = useAdminDisputes("DISPUTED");
   const { showToast } = useToast();
   const [finalQuantities, setFinalQuantities] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  if (authLoading || q.loading) return <LoadingState label="Loading disputes..." cards={2} />;
+  if (authLoading || q.loading) return <LoadingState label={t("loading")} cards={2} />;
   if (!user || (user.systemRole !== "ADMIN" && user.systemRole !== "SUPER_ADMIN")) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12">
         <Card tone="peach" className="space-y-3 shadow-brutal-xl">
-          <Badge tone="urgent">Restricted</Badge>
-          <h1 className="text-4xl text-ink">Admin Dispute Resolution</h1>
-          <p className="text-sm font-semibold text-ink/80">Admin access required.</p>
+          <Badge tone="urgent">{ta("restricted")}</Badge>
+          <h1 className="text-4xl text-ink">{t("restrictedTitle")}</h1>
+          <p className="text-sm font-semibold text-ink/80">{t("restrictedBody")}</p>
         </Card>
       </main>
     );
@@ -46,24 +49,24 @@ export default function AdminDisputesPage() {
     <main className="overflow-x-clip">
       <PageBanner
         tone="orange"
-        badge={<Badge tone="ink">Two-Party Reconciliation</Badge>}
+        badge={<Badge tone="ink">{t("badge")}</Badge>}
         title={
           <>
-            Dispute Resolution (<CountUp target={q.total} />)
+            {t("titlePrefix")} (<CountUp target={q.total} />)
           </>
         }
-        subtitle="Inspect immutable handover timelines and settle stock cleanly as COMPLETED or CANCELLED."
+        subtitle={t("subtitle")}
         actions={
           <div className="w-full sm:w-52">
             <Select
-              aria-label="Filter disputes"
+              aria-label={t("filterAria")}
               data-testid="disputes-status-filter"
               value={q.statusFilter}
               onChange={(e) => q.setStatusFilter(e.target.value)}
               className="mt-0"
             >
-              <option value="DISPUTED">Open Disputes</option>
-              <option value="ALL">All Disputed History</option>
+              <option value="DISPUTED">{t("openDisputes")}</option>
+              <option value="ALL">{t("allHistory")}</option>
             </Select>
           </div>
         }
@@ -75,8 +78,8 @@ export default function AdminDisputesPage() {
 
         {q.items.length === 0 ? (
           <EmptyState
-            title="No disputes found"
-            description="Quantity mismatches or 24-hour unconfirmed handovers appear here with their full append-only event log."
+            title={t("emptyTitle")}
+            description={t("emptyDesc")}
             data-testid="disputes-empty"
           />
         ) : (
@@ -97,36 +100,40 @@ export default function AdminDisputesPage() {
                   >
                     <header className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-3xl text-ink">
-                        {item.donationTitle} ({item.requestedQuantity} {item.quantityUnit} reserved)
+                        {item.donationTitle} ({item.requestedQuantity} {item.quantityUnit}{" "}
+                        {t("reservedSuffix")})
                       </h2>
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusChip status={item.status} data-testid={`dispute-status-${item.id}`} />
                         {item.status === "COMPLETED" && (
-                          <Stamp label="Resolved" tone="avail" size="sm" />
+                          <Stamp label={t("resolvedStamp")} tone="avail" size="sm" />
                         )}
                       </div>
                     </header>
 
                     <div className="grid grid-cols-1 gap-2 rounded-[16px] border-2 border-ink bg-cream p-3 text-xs font-bold sm:grid-cols-2">
                       <p>
-                        Food Donor: <span className="text-forest">{item.donorDisplayName}</span>
+                        {t("foodDonor")} <span className="text-forest">{item.donorDisplayName}</span>
                       </p>
                       <p>
-                        Recipient Org: <span className="text-res">{item.recipientDisplayName}</span>
+                        {t("recipientOrg")}{" "}
+                        <span className="text-res">{item.recipientDisplayName}</span>
                       </p>
                       <p>
-                        Donor reported handover: <strong>{item.donorReportedQuantity ?? "—"}</strong>{" "}
+                        {t("donorReported")}{" "}
+                        <strong dir="ltr">{item.donorReportedQuantity ?? "—"}</strong>{" "}
                         {item.quantityUnit}
                       </p>
                       <p>
-                        Current collected: <strong>{item.collectedQuantity}</strong>{" "}
-                        {item.quantityUnit}
+                        {t("currentCollected")}{" "}
+                        <strong dir="ltr">{item.collectedQuantity}</strong> {item.quantityUnit}
                       </p>
                     </div>
 
                     {item.decisionReason && (
                       <p className="rounded-[14px] border-2 border-ink bg-gold p-3 text-xs font-bold">
-                        <strong className="uppercase">Dispute Note:</strong> {item.decisionReason}
+                        <strong className="uppercase">{t("disputeNote")}</strong>{" "}
+                        {item.decisionReason}
                       </p>
                     )}
 
@@ -135,13 +142,17 @@ export default function AdminDisputesPage() {
                       className="space-y-2 rounded-[16px] border-2 border-ink bg-cream p-3 text-xs"
                     >
                       <p className="font-extrabold uppercase tracking-wide text-ink/75">
-                        Immutable Collection Event Timeline
+                        {t("timelineHeading")}
                       </p>
                       <ul className="space-y-1.5 font-semibold">
                         {item.events.map((ev) => (
-                          <li key={ev.id} className="border-l-4 border-forest pl-2.5">
-                            <code className="font-extrabold">{ev.eventType}</code> (
-                            {ev.fromStatus ?? "—"} → {ev.toStatus})
+                          <li key={ev.id} className="border-s-4 border-forest ps-2.5">
+                            <code dir="ltr" className="font-extrabold">
+                              {ev.eventType}
+                            </code>{" "}
+                            <span dir="ltr">
+                              ({ev.fromStatus ?? "—"} → {ev.toStatus})
+                            </span>
                             {ev.observedQuantity ? ` · qty=${ev.observedQuantity}` : ""}
                             {ev.notes ? ` · ${ev.notes}` : ""} ·{" "}
                             {new Date(ev.createdAt).toLocaleString()}
@@ -153,9 +164,10 @@ export default function AdminDisputesPage() {
                     {item.status === "DISPUTED" && (
                       <div className="space-y-3 border-t-2 border-ink/15 pt-4">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <FieldLabel label={`Final Verified Quantity (${item.quantityUnit})`}>
+                          <FieldLabel label={t("finalQtyLabel", { unit: item.quantityUnit })}>
                             <Input
                               type="number"
+                              dir="ltr"
                               step="any"
                               min="0.001"
                               max={item.requestedQuantity}
@@ -169,7 +181,7 @@ export default function AdminDisputesPage() {
                               }
                             />
                           </FieldLabel>
-                          <FieldLabel label="Resolution Reason" hint="Min 5 chars">
+                          <FieldLabel label={t("reasonLabel")} hint={t("reasonHint")}>
                             <Input
                               type="text"
                               data-testid={`dispute-reason-${item.id}`}
@@ -177,7 +189,7 @@ export default function AdminDisputesPage() {
                               onChange={(e) =>
                                 setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))
                               }
-                              placeholder="Evidence reviewed with both parties"
+                              placeholder={t("reasonPlaceholder")}
                             />
                           </FieldLabel>
                         </div>
@@ -193,10 +205,10 @@ export default function AdminDisputesPage() {
                                 finalQuantity: Number(qtyVal),
                                 reason: reasonVal.trim(),
                               });
-                              if (ok) showToast("Dispute resolved as COMPLETED");
+                              if (ok) showToast(t("toastCompleted"));
                             }}
                           >
-                            Resolve as COMPLETED
+                            {t("resolveCompleted")}
                           </Button>
                           <Button
                             variant="danger"
@@ -208,10 +220,10 @@ export default function AdminDisputesPage() {
                                 outcome: "CANCELLED",
                                 reason: reasonVal.trim(),
                               });
-                              if (ok) showToast("Dispute resolved as CANCELLED & stock released");
+                              if (ok) showToast(t("toastCancelled"));
                             }}
                           >
-                            Resolve as CANCELLED (Release Stock)
+                            {t("resolveCancelled")}
                           </Button>
                         </div>
                       </div>

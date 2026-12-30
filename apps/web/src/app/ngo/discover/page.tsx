@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import type { FormEvent } from "react";
 import type { FoodCategoryId } from "@foodloop/contracts";
 import {
@@ -38,22 +39,19 @@ function formatDistance(meters: number): string {
 }
 
 export default function NgoDiscoverPage() {
+  const t = useTranslations("ngo.discover");
   const { user, loading: authLoading } = useAuth();
   const d = useDiscovery();
   const { showToast } = useToast();
 
-  if (authLoading) return <LoadingState label="Loading nearby surplus..." cards={3} />;
-  if (!user) {
-    return (
-      <AuthRequiredState message="Sign in as a verified Recipient Organization to discover nearby surplus food." />
-    );
-  }
+  if (authLoading) return <LoadingState label={t("loading")} cards={3} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
 
   const handleReserveSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const created = await d.submitReservation();
     if (created) {
-      showToast(`Reserved ${created.requestedQuantity} ${created.quantityUnit}!`);
+      showToast(t("toastReserved", { qty: created.requestedQuantity, unit: created.quantityUnit }));
     }
   };
 
@@ -61,24 +59,24 @@ export default function NgoDiscoverPage() {
     <main className="overflow-x-clip">
       <PageBanner
         tone="sage"
-        badge={<Badge tone="avail">~400m Fuzzed PostGIS Discovery</Badge>}
+        badge={<Badge tone="avail">{t("badge")}</Badge>}
         title={
           <>
-            Nearby Surplus (<CountUp target={d.total} />)
+            {t("titlePrefix")} (<CountUp target={d.total} />)
           </>
         }
-        subtitle="Neighborhood areas shown are approximate for donor privacy. Exact street address unlocks immediately after donor acceptance."
+        subtitle={t("subtitle")}
         actions={
           <ButtonLink href="/ngo/reservations" variant="cream" size="sm">
-            My Reservations
+            {t("myReservations")}
           </ButtonLink>
         }
       />
 
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <Card tone="peach" elevated={false} as="section" aria-label="Discovery filters">
+        <Card tone="peach" elevated={false} as="section" aria-label={t("titlePrefix")}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <FieldLabel label="City / Area">
+            <FieldLabel label={t("cityLabel")}>
               <Select
                 data-testid="discover-city"
                 value={d.cityId}
@@ -89,11 +87,11 @@ export default function NgoDiscoverPage() {
                     {c.label}
                   </option>
                 ))}
-                {d.cityId === "custom" && <option value="custom">Current GPS Location</option>}
+                {d.cityId === "custom" && <option value="custom">{t("currentGps")}</option>}
               </Select>
             </FieldLabel>
 
-            <FieldLabel label="Search Radius">
+            <FieldLabel label={t("radiusLabel")}>
               <Select
                 data-testid="discover-radius"
                 value={String(d.radiusMeters)}
@@ -107,13 +105,13 @@ export default function NgoDiscoverPage() {
               </Select>
             </FieldLabel>
 
-            <FieldLabel label="Food Category">
+            <FieldLabel label={t("categoryLabel")}>
               <Select
                 data-testid="discover-category"
                 value={d.categoryId}
                 onChange={(e) => d.setCategoryId(e.target.value as FoodCategoryId | "")}
               >
-                <option value="">All Categories</option>
+                <option value="">{t("allCategories")}</option>
                 {d.categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.displayName}
@@ -122,20 +120,20 @@ export default function NgoDiscoverPage() {
               </Select>
             </FieldLabel>
 
-            <FieldLabel label="Sort By">
+            <FieldLabel label={t("sortLabel")}>
               <Select
                 data-testid="discover-sort"
                 value={d.sort}
                 onChange={(e) => d.setSort(e.target.value as DiscoverySort)}
               >
-                <option value="nearest">Nearest First</option>
-                <option value="soonest_deadline">Soonest Pickup Deadline</option>
-                <option value="newest">Newest Published</option>
+                <option value="nearest">{t("sortDistance")}</option>
+                <option value="soonest_deadline">{t("sortDeadline")}</option>
+                <option value="newest">{t("sortNewest")}</option>
               </Select>
             </FieldLabel>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="cream"
               size="sm"
@@ -143,7 +141,7 @@ export default function NgoDiscoverPage() {
               onClick={d.useBrowserLocation}
               data-testid="discover-use-location"
             >
-              {d.geoBusy ? "Locating..." : "Use My Location"}
+              {d.geoBusy ? t("locating") : t("useMyLocation")}
             </Button>
             <Button
               variant="gold"
@@ -152,7 +150,7 @@ export default function NgoDiscoverPage() {
               onClick={() => void d.refresh()}
               data-testid="discover-refresh"
             >
-              Refresh
+              {t("refresh")}
             </Button>
           </div>
         </Card>
@@ -167,7 +165,7 @@ export default function NgoDiscoverPage() {
               <span>{d.notice}</span>
               {d.lastReservation && (
                 <Link href="/ngo/reservations" className="underline">
-                  View Reservation
+                  {t("viewReservation")}
                 </Link>
               )}
             </div>
@@ -177,10 +175,19 @@ export default function NgoDiscoverPage() {
         <Drawer
           open={Boolean(d.activeReserve)}
           onClose={d.closeReserveSheet}
-          title={d.activeReserve ? `Reserve: ${d.activeReserve.donation.title}` : "Reserve"}
+          title={
+            d.activeReserve
+              ? t("reserveTitle", { title: d.activeReserve.donation.title })
+              : t("reserveFallback")
+          }
           subtitle={
             d.activeReserve
-              ? `Available: ${d.activeReserve.donation.availableQuantity} ${d.activeReserve.donation.quantityUnit} · ${d.activeReserve.donation.areaPublicLabel}, ${d.activeReserve.donation.city}`
+              ? t("availableSummary", {
+                  available: d.activeReserve.donation.availableQuantity,
+                  unit: d.activeReserve.donation.quantityUnit,
+                  area: d.activeReserve.donation.areaPublicLabel,
+                  city: d.activeReserve.donation.city,
+                })
               : undefined
           }
         >
@@ -193,11 +200,12 @@ export default function NgoDiscoverPage() {
               {d.error && <ErrorBanner message={d.error} data-testid="discover-error" />}
 
               <FieldLabel
-                label={`Quantity (${d.activeReserve.donation.quantityUnit})`}
-                hint={`Max ${d.activeReserve.donation.availableQuantity}`}
+                label={t("qtyLabel", { unit: d.activeReserve.donation.quantityUnit })}
+                hint={t("qtyHint", { max: d.activeReserve.donation.availableQuantity })}
               >
                 <Input
                   type="number"
+                  dir="ltr"
                   required
                   step="any"
                   min="0.001"
@@ -209,16 +217,16 @@ export default function NgoDiscoverPage() {
               </FieldLabel>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldLabel label="Collector Name" hint="Optional">
+                <FieldLabel label={t("collectorNameLabel")} hint={t("optionalHint")}>
                   <Input
                     type="text"
                     data-testid="reserve-collector-name"
                     value={d.activeReserve.collectorName}
                     onChange={(e) => d.updateReserveField("collectorName", e.target.value)}
-                    placeholder="Driver / volunteer"
+                    placeholder={t("collectorNamePlaceholder")}
                   />
                 </FieldLabel>
-                <FieldLabel label="Collector Phone" hint="Optional">
+                <FieldLabel label={t("collectorPhoneLabel")} hint={t("optionalHint")}>
                   <Input
                     type="tel"
                     dir="ltr"
@@ -231,7 +239,7 @@ export default function NgoDiscoverPage() {
               </div>
 
               <div className="rounded-[14px] border-2 border-ink bg-peach px-3 py-2 text-xs font-bold">
-                Retry-safe key (kept across network retries):{" "}
+                {t("retryKeyLabel")}{" "}
                 <code dir="ltr" data-testid="reserve-idempotency-key" className="break-all font-mono">
                   {d.activeReserve.idempotencyKey}
                 </code>
@@ -246,7 +254,7 @@ export default function NgoDiscoverPage() {
                   data-testid="reserve-submit"
                   className="flex-1"
                 >
-                  {d.reserveBusy ? "Submitting Hold..." : "Confirm Reservation"}
+                  {d.reserveBusy ? t("submittingHold") : t("confirmReservation")}
                 </Button>
                 <Button
                   type="button"
@@ -255,7 +263,7 @@ export default function NgoDiscoverPage() {
                   onClick={d.closeReserveSheet}
                   data-testid="reserve-close"
                 >
-                  Cancel
+                  {t("cancel")}
                 </Button>
               </div>
             </form>
@@ -270,12 +278,12 @@ export default function NgoDiscoverPage() {
           </div>
         ) : d.items.length === 0 ? (
           <EmptyState
-            title="No listings in this radius"
-            description="Try expanding your search radius or switching city presets to check nearby verified donors."
+            title={t("emptyTitle")}
+            description={t("emptyDesc")}
             data-testid="discover-empty"
             action={
               <Button variant="gold" onClick={() => d.setRadiusMeters(50_000)}>
-                Expand to 50 km
+                {t("expand50km")}
               </Button>
             }
           />
@@ -299,7 +307,7 @@ export default function NgoDiscoverPage() {
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Badge tone={item.autoAcceptVerifiedNgos ? "gold" : "avail"}>
-                          {item.autoAcceptVerifiedNgos ? "Instant Accept" : "Available"}
+                          {item.autoAcceptVerifiedNgos ? t("instantAccept") : t("available")}
                         </Badge>
                         <CountdownPill targetIso={item.collectionDeadline} />
                       </div>
@@ -318,21 +326,25 @@ export default function NgoDiscoverPage() {
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-extrabold">
                           <span>
-                            {item.availableQuantity} / {item.totalQuantity} {item.quantityUnit} left
+                            {t("leftCount", {
+                              available: item.availableQuantity,
+                              total: item.totalQuantity,
+                              unit: item.quantityUnit,
+                            })}
                           </span>
                           <span>{item.categoryId}</span>
                         </div>
-                        <ProgressBar value={avail} max={total} label="Remaining portions" />
+                        <ProgressBar value={avail} max={total} label={item.title} />
                       </div>
 
                       <p className="text-xs font-semibold text-ink/75">
-                        Storage: {item.storageCondition} · Pickup by{" "}
+                        {t("storagePrefix")} {item.storageCondition} · {t("pickupByPrefix")}{" "}
                         {new Date(item.collectionDeadline).toLocaleString()}
                       </p>
 
                       {item.allergens.length > 0 && (
                         <p className="rounded-[12px] border border-ink/30 bg-peach px-2.5 py-1 text-xs font-bold">
-                          Allergens: {item.allergens.join(", ")}
+                          {t("allergensPrefix")} {item.allergens.join(", ")}
                         </p>
                       )}
                     </div>
@@ -344,7 +356,7 @@ export default function NgoDiscoverPage() {
                       onClick={() => d.openReserveSheet(item)}
                       className="w-full"
                     >
-                      Reserve Portions
+                      {t("reservePortions")}
                     </Button>
                   </Card>
                 </Reveal>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Suspense, useState, type FormEvent } from "react";
 import {
   Badge,
@@ -19,6 +20,7 @@ import {
 import { apiClient, ApiError } from "@/lib/api-client";
 
 function ResetPasswordForm() {
+  const t = useTranslations("auth.reset");
   const params = useSearchParams();
   const [token, setToken] = useState(params.get("token") ?? "");
   const [newPassword, setNewPassword] = useState("");
@@ -34,7 +36,7 @@ function ResetPasswordForm() {
       await apiClient.resetPassword(token, newPassword);
       setDone(true);
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Reset failed.");
+      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : t("errorFallback"));
     } finally {
       setBusy(false);
     }
@@ -45,39 +47,37 @@ function ResetPasswordForm() {
       <Reveal>
         <Card tone="cream" className="space-y-5 shadow-brutal-xl sm:p-8">
           <div className="space-y-2">
-            <Badge tone="ink">Single-Use Link</Badge>
-            <h1 className="text-4xl text-ink sm:text-5xl">Reset password</h1>
-            <p className="text-sm font-semibold text-ink/80">
-              Setting a new password automatically revokes all previous refresh sessions.
-            </p>
+            <Badge tone="ink">{t("badge")}</Badge>
+            <h1 className="text-4xl text-ink sm:text-5xl">{t("title")}</h1>
+            <p className="text-sm font-semibold text-ink/80">{t("subtitle")}</p>
           </div>
 
           {error && <ErrorBanner message={error} />}
 
           {done ? (
             <div className="space-y-4">
-              <Stamp label="Updated" tone="avail" />
-              <NoticeBanner data-testid="reset-success">
-                Password updated and all prior sessions revoked.
-              </NoticeBanner>
+              <Stamp label={t("stamp")} tone="avail" />
+              <NoticeBanner data-testid="reset-success">{t("successNotice")}</NoticeBanner>
               <ButtonLink href="/login" variant="gold" size="lg" className="w-full">
-                Sign in with new password
+                {t("signInNew")}
               </ButtonLink>
             </div>
           ) : (
             <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-              <FieldLabel label="Reset Token">
+              <FieldLabel label={t("tokenLabel")}>
                 <Input
                   type="text"
+                  dir="ltr"
                   required
                   data-testid="reset-token"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                 />
               </FieldLabel>
-              <FieldLabel label="New Password" hint="Minimum 10 characters">
+              <FieldLabel label={t("newPasswordLabel")} hint={t("minCharsHint")}>
                 <Input
                   type="password"
+                  dir="ltr"
                   required
                   minLength={10}
                   autoComplete="new-password"
@@ -94,14 +94,14 @@ function ResetPasswordForm() {
                 data-testid="reset-submit"
                 className="w-full"
               >
-                {busy ? "Resetting..." : "Set new password"}
+                {busy ? t("submitting") : t("submit")}
               </Button>
             </form>
           )}
 
           <p className="border-t-2 border-ink/15 pt-4 text-xs font-bold">
             <Link href="/login" className="underline hover:text-forest">
-              Back to sign in
+              {t("backToSignIn")}
             </Link>
           </p>
         </Card>
@@ -111,8 +111,9 @@ function ResetPasswordForm() {
 }
 
 export default function ResetPasswordPage() {
+  const t = useTranslations("auth.reset");
   return (
-    <Suspense fallback={<LoadingState label="Loading password reset..." cards={1} />}>
+    <Suspense fallback={<LoadingState label={t("loading")} cards={1} />}>
       <ResetPasswordForm />
     </Suspense>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { canOpenDispute } from "@foodloop/contracts";
 import {
@@ -28,6 +29,7 @@ import { useHandover } from "@/hooks/use-handover";
 const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
 export default function DonorHandoverPage() {
+  const t = useTranslations("donor.handover");
   const params = useParams<{ id: string }>();
   const reservationId = typeof params?.id === "string" ? params.id : "";
   const { user, loading: authLoading } = useAuth();
@@ -40,15 +42,15 @@ export default function DonorHandoverPage() {
   const [notes, setNotes] = useState("");
   const [disputeReason, setDisputeReason] = useState("");
 
-  if (authLoading || h.loading) return <LoadingState label="Loading handover details..." cards={1} />;
-  if (!user) return <AuthRequiredState message="Sign in as the Food Donor to confirm pickup handover." />;
+  if (authLoading || h.loading) return <LoadingState label={t("loading")} cards={1} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
   if (!h.reservation) {
     return (
       <ErrorState
-        title="Reservation not found"
-        message={h.error ?? "We could not load this reservation."}
+        title={t("notFoundTitle")}
+        message={h.error ?? t("notFoundMessage")}
         backHref="/donor/requests"
-        backLabel="Back to Requests"
+        backLabel={t("backToRequests")}
       />
     );
   }
@@ -75,7 +77,7 @@ export default function DonorHandoverPage() {
       notes: notes.trim() || undefined,
     });
     if (res) {
-      showToast("Donor handover confirmed! Waiting for NGO receipt.");
+      showToast(t("toastConfirmed"));
     }
   };
 
@@ -84,7 +86,7 @@ export default function DonorHandoverPage() {
     const ok = await h.openDispute(disputeReason.trim());
     if (ok) {
       setDisputeReason("");
-      showToast("Dispute opened for admin review");
+      showToast(t("toastDispute"));
     }
   };
 
@@ -92,12 +94,12 @@ export default function DonorHandoverPage() {
     <main className="overflow-x-clip">
       <PageBanner
         tone="orange"
-        badge={<Badge tone="ink">Step 1 · Donor Handover</Badge>}
-        title="Pickup PIN Keypad"
-        subtitle="Verify the driver's single-use 6-digit PIN and record the exact handed-over quantity."
+        badge={<Badge tone="ink">{t("badge")}</Badge>}
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           <ButtonLink href="/donor/requests" variant="cream" size="sm">
-            Back to Requests
+            {t("backToRequests")}
           </ButtonLink>
         }
       />
@@ -114,8 +116,8 @@ export default function DonorHandoverPage() {
             <StatusChip status={r.status} data-testid="handover-status" />
           </div>
           <p className="text-xs font-bold text-ink/80">
-            Recipient Organization: {r.recipientDisplayName}
-            {r.collectorName ? ` · Collector: ${r.collectorName}` : ""}
+            {t("recipientOrg")} {r.recipientDisplayName}
+            {r.collectorName ? ` · ${t("collector")} ${r.collectorName}` : ""}
           </p>
         </Card>
 
@@ -123,9 +125,9 @@ export default function DonorHandoverPage() {
           <Reveal>
             <Card tone="cream" className="shadow-brutal-xl">
               <form onSubmit={(e) => void handleHandoverSubmit(e)} className="space-y-4">
-                <h2 className="text-3xl text-ink">Enter Driver&apos;s 6-Digit PIN</h2>
+                <h2 className="text-3xl text-ink">{t("enterPinHeading")}</h2>
 
-                <FieldLabel label="6-Digit Pickup PIN" hint="5 wrong tries revokes the pass">
+                <FieldLabel label={t("pinLabel")} hint={t("pinHint")}>
                   <Input
                     type="text"
                     dir="ltr"
@@ -166,7 +168,7 @@ export default function DonorHandoverPage() {
                     onClick={() => setPin("")}
                     className="brutal-press rounded-[18px] border-[2.5px] border-ink bg-peach py-3.5 text-xs font-extrabold uppercase text-ink cursor-pointer"
                   >
-                    Clear
+                    {t("clear")}
                   </button>
                   <button
                     type="button"
@@ -187,7 +189,7 @@ export default function DonorHandoverPage() {
                 </div>
 
                 <details className="rounded-[16px] border-2 border-ink bg-peach/70 p-3 text-xs font-bold">
-                  <summary className="cursor-pointer">Or paste QR Pass Token instead of PIN</summary>
+                  <summary className="cursor-pointer">{t("qrSummary")}</summary>
                   <Input
                     type="text"
                     dir="ltr"
@@ -197,17 +199,18 @@ export default function DonorHandoverPage() {
                       setPin("");
                       setQrToken(e.target.value);
                     }}
-                    placeholder="Paste opaque QR token"
+                    placeholder={t("qrPlaceholder")}
                     className="mt-2 font-mono text-xs"
                   />
                 </details>
 
                 <FieldLabel
-                  label={`Actual Quantity Handed Over (${r.quantityUnit})`}
-                  hint="Partial handovers release remainder automatically"
+                  label={t("actualQtyLabel", { unit: r.quantityUnit })}
+                  hint={t("actualQtyHint")}
                 >
                   <Input
                     type="number"
+                    dir="ltr"
                     required
                     step="any"
                     min="0.001"
@@ -218,13 +221,13 @@ export default function DonorHandoverPage() {
                   />
                 </FieldLabel>
 
-                <FieldLabel label="Handover Notes" hint="Optional">
+                <FieldLabel label={t("notesLabel")} hint={t("notesHint")}>
                   <Input
                     type="text"
                     data-testid="donor-handover-notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Condition or tray count note"
+                    placeholder={t("notesPlaceholder")}
                   />
                 </FieldLabel>
 
@@ -232,65 +235,51 @@ export default function DonorHandoverPage() {
                   type="submit"
                   variant="forest"
                   size="lg"
-                  disabled={h.busy || (!qrToken.trim() && pin.length !== 6)}
+                  disabled={h.busy || (!qrToken.trim() && pin.trim().length !== 6)}
                   data-testid="donor-handover-submit"
                   className="w-full"
                 >
-                  {h.busy ? "Verifying PIN..." : "Confirm Handover"}
+                  {h.busy ? t("confirming") : t("confirmSubmit")}
                 </Button>
               </form>
             </Card>
           </Reveal>
         ) : (
-          <Card tone="sage" className="space-y-3 text-sm font-bold shadow-brutal-xl">
-            {r.donorConfirmedHandoverAt ? (
-              <>
-                <Stamp
-                  label={r.status === "COMPLETED" ? "Completed" : "Handed Over"}
-                  tone={r.status === "COMPLETED" ? "avail" : "res"}
-                />
-                <h2 className="text-3xl text-ink">Handover Recorded</h2>
-                <p>
-                  Confirmed at {new Date(r.donorConfirmedHandoverAt).toLocaleString()} (reported{" "}
-                  {r.donorReportedQuantity} {r.quantityUnit}).
-                </p>
-                <p className="text-xs text-ink/80">
-                  {r.status === "COMPLETED"
-                    ? `Recipient confirmed receipt (${r.collectedQuantity} ${r.quantityUnit}). Pickup complete!`
-                    : "Waiting for the recipient organization to confirm Step 2 receipt."}
-                </p>
-              </>
-            ) : (
-              <p>
-                Handover confirmation is only available for ACCEPTED or READY_FOR_PICKUP
-                reservations.
-              </p>
-            )}
+          <Card tone="sage" className="space-y-3 shadow-brutal-lg">
+            <Stamp label={t("alreadyConfirmedStamp")} tone="avail" size="sm" />
+            <h2 className="text-3xl text-ink">{t("alreadyConfirmedTitle")}</h2>
+            <p className="text-sm font-semibold text-ink/85">
+              {t("alreadyConfirmedBody", {
+                qty: r.donorReportedQuantity ?? r.requestedQuantity,
+                unit: r.quantityUnit,
+              })}
+            </p>
           </Card>
         )}
 
         {disputeAllowed && (
-          <Card tone="peach">
+          <Card tone="peach" className="space-y-3">
+            <h2 className="text-2xl text-ink">{t("disputeTitle")}</h2>
             <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-3">
-              <h2 className="text-2xl text-ink">Report Handover Issue</h2>
-              <FieldLabel label="Dispute Reason" hint="Minimum 10 characters">
+              <FieldLabel label={t("disputeTitle")} hint={t("disputeHint")}>
                 <Textarea
                   required
-                  minLength={10}
+                  minLength={5}
+                  rows={2}
                   data-testid="dispute-reason"
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
-                  rows={2}
+                  placeholder={t("disputePlaceholder")}
                 />
               </FieldLabel>
               <Button
                 type="submit"
                 variant="danger"
                 size="sm"
-                disabled={h.busy}
+                disabled={h.busy || disputeReason.trim().length < 5}
                 data-testid="dispute-submit"
               >
-                Open Dispute
+                {t("openDispute")}
               </Button>
             </form>
           </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { canCancelReservation } from "@foodloop/contracts";
 import {
@@ -26,44 +27,43 @@ import { useAuth } from "@/hooks/use-auth";
 import { useReservations } from "@/hooks/use-reservations";
 
 export default function DonorRequestsPage() {
+  const t = useTranslations("donor.requests");
   const { user, loading: authLoading } = useAuth();
   const res = useReservations("");
   const { showToast } = useToast();
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  if (authLoading || res.loading) {
-    return <LoadingState label="Loading incoming requests..." cards={2} />;
-  }
-  if (!user) return <AuthRequiredState message="Sign in as a Food Donor to review NGO reservation requests." />;
+  if (authLoading || res.loading) return <LoadingState label={t("loading")} cards={2} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
 
   return (
     <main className="overflow-x-clip">
       <PageBanner
         tone="peach"
-        badge={<Badge tone="orange">Incoming Queue</Badge>}
+        badge={<Badge tone="orange">{t("badge")}</Badge>}
         title={
           <>
-            Reservation Requests (<CountUp target={res.total} />)
+            {t("titlePrefix")} (<CountUp target={res.total} />)
           </>
         }
-        subtitle="Accept holds within 15 minutes to unlock your exact pickup address for the verified NGO."
+        subtitle={t("subtitle")}
         actions={
           <div className="w-full sm:w-56">
             <Select
-              aria-label="Filter reservations by status"
+              aria-label={t("filterAria")}
               value={res.statusFilter}
               onChange={(e) => res.setStatusFilter(e.target.value)}
               className="mt-0"
             >
-              <option value="">All statuses</option>
-              <option value="REQUESTED">Requested (Pending Hold)</option>
-              <option value="ACCEPTED">Accepted</option>
-              <option value="READY_FOR_PICKUP">Ready for Pickup</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="DISPUTED">Disputed</option>
-              <option value="CANCELLED">Cancelled</option>
-              <option value="DECLINED">Declined</option>
-              <option value="EXPIRED">Expired</option>
+              <option value="">{t("allStatuses")}</option>
+              <option value="REQUESTED">{t("statusRequested")}</option>
+              <option value="ACCEPTED">{t("statusAccepted")}</option>
+              <option value="READY_FOR_PICKUP">{t("statusReady")}</option>
+              <option value="COMPLETED">{t("statusCompleted")}</option>
+              <option value="DISPUTED">{t("statusDisputed")}</option>
+              <option value="CANCELLED">{t("statusCancelled")}</option>
+              <option value="DECLINED">{t("statusDeclined")}</option>
+              <option value="EXPIRED">{t("statusExpired")}</option>
             </Select>
           </div>
         }
@@ -75,11 +75,11 @@ export default function DonorRequestsPage() {
 
         {res.items.length === 0 ? (
           <EmptyState
-            title="No reservation requests"
-            description="When verified Recipient Organizations claim your published surplus listings, their holds appear here."
+            title={t("emptyTitle")}
+            description={t("emptyDesc")}
             action={
               <ButtonLink href="/donor/listings" variant="gold">
-                View My Listings
+                {t("emptyCta")}
               </ButtonLink>
             }
           />
@@ -104,13 +104,13 @@ export default function DonorRequestsPage() {
                           data-testid={`reservation-status-${item.id}`}
                         />
                         {item.status === "COMPLETED" && (
-                          <Stamp label="Completed" tone="avail" size="sm" />
+                          <Stamp label={t("completedStamp")} tone="avail" size="sm" />
                         )}
                       </div>
                       {item.holdExpiresAt && item.status === "REQUESTED" ? (
-                        <CountdownPill targetIso={item.holdExpiresAt} prefix="Hold:" />
+                        <CountdownPill targetIso={item.holdExpiresAt} prefix={t("holdPrefix")} />
                       ) : (
-                        <CountdownPill targetIso={item.collectionDeadline} prefix="Pickup:" />
+                        <CountdownPill targetIso={item.collectionDeadline} prefix={t("pickupPrefix")} />
                       )}
                     </div>
 
@@ -119,9 +119,14 @@ export default function DonorRequestsPage() {
                         {item.donationTitle} — {item.requestedQuantity} {item.quantityUnit}
                       </h2>
                       <p className="mt-1 text-sm font-bold text-ink/80">
-                        Recipient Organization: {item.recipientDisplayName}
-                        {item.collectorName ? ` · Collector: ${item.collectorName}` : ""}
-                        {item.collectorPhone ? ` (${item.collectorPhone})` : ""}
+                        {t("recipientOrg")} {item.recipientDisplayName}
+                        {item.collectorName ? ` · ${t("collector")} ${item.collectorName}` : ""}
+                        {item.collectorPhone ? (
+                          <>
+                            {" "}
+                            (<span dir="ltr">{item.collectorPhone}</span>)
+                          </>
+                        ) : null}
                       </p>
                     </div>
 
@@ -135,14 +140,14 @@ export default function DonorRequestsPage() {
                             data-testid={`accept-reservation-${item.id}`}
                             onClick={async () => {
                               await res.accept(item.id);
-                              showToast("Reservation accepted — pickup address unlocked for NGO");
+                              showToast(t("toastAccepted"));
                             }}
                           >
-                            Accept
+                            {t("accept")}
                           </Button>
                           <Input
                             type="text"
-                            placeholder="Decline / cancel reason (optional)"
+                            placeholder={t("declinePlaceholder")}
                             value={reasons[item.id] ?? ""}
                             onChange={(e) =>
                               setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))
@@ -155,10 +160,10 @@ export default function DonorRequestsPage() {
                             disabled={busy}
                             onClick={async () => {
                               await res.decline(item.id, reasons[item.id] || undefined);
-                              showToast("Reservation declined and stock released");
+                              showToast(t("toastDeclined"));
                             }}
                           >
-                            Decline
+                            {t("decline")}
                           </Button>
                         </>
                       )}
@@ -170,10 +175,10 @@ export default function DonorRequestsPage() {
                           data-testid={`ready-reservation-${item.id}`}
                           onClick={async () => {
                             await res.markReady(item.id);
-                            showToast("Marked ready for pickup");
+                            showToast(t("toastReady"));
                           }}
                         >
-                          Mark Ready for Pickup
+                          {t("markReady")}
                         </Button>
                       )}
                       {(item.status === "ACCEPTED" ||
@@ -187,8 +192,8 @@ export default function DonorRequestsPage() {
                           data-testid={`open-handover-${item.id}`}
                         >
                           {item.donorConfirmedHandoverAt
-                            ? "Handover Details"
-                            : "Confirm Handover (PIN)"}
+                            ? t("handoverDetails")
+                            : t("confirmHandoverPin")}
                         </ButtonLink>
                       )}
                       {cancellable && item.status !== "REQUESTED" && (
@@ -198,10 +203,10 @@ export default function DonorRequestsPage() {
                           disabled={busy}
                           onClick={async () => {
                             await res.cancel(item.id, reasons[item.id] || undefined);
-                            showToast("Reservation cancelled");
+                            showToast(t("toastCancelled"));
                           }}
                         >
-                          Cancel
+                          {t("cancel")}
                         </Button>
                       )}
                     </div>

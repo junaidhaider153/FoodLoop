@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "./Button";
 
@@ -23,6 +24,8 @@ export function Drawer({
   children,
   "data-testid": testId,
 }: DrawerProps) {
+  const t = useTranslations("feedback");
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -48,8 +51,14 @@ export function Drawer({
             <h2 className="text-3xl leading-none text-ink">{title}</h2>
             {subtitle && <p className="mt-1 text-xs font-bold text-ink/75">{subtitle}</p>}
           </div>
-          <Button variant="cream" size="sm" onClick={onClose} data-testid="drawer-close">
-            Close
+          <Button
+            variant="cream"
+            size="sm"
+            aria-label={t("closeDialogAria")}
+            onClick={onClose}
+            data-testid="drawer-close"
+          >
+            {t("close")}
           </Button>
         </div>
         {children}

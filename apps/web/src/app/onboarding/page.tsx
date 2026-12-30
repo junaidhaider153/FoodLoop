@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import type { DocumentType, OrganizationType } from "@foodloop/contracts";
 import {
@@ -24,14 +25,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { useOnboarding } from "@/hooks/use-onboarding";
 
 export default function OnboardingPage() {
+  const t = useTranslations("onboarding");
   const { user, loading: authLoading } = useAuth();
   const ob = useOnboarding();
   const { showToast } = useToast();
   const [docType, setDocType] = useState<DocumentType>("PFA_LICENSE");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  if (authLoading || ob.loading) return <LoadingState label="Loading onboarding..." cards={2} />;
-  if (!user) return <AuthRequiredState message="Sign in to onboard your Food Donor or Recipient NGO." />;
+  if (authLoading || ob.loading) return <LoadingState label={t("loading")} cards={2} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
 
   const canEditIdentity =
     !ob.organization ||
@@ -52,7 +54,7 @@ export default function OnboardingPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     await ob.saveOrganization();
-    showToast("Organization profile saved");
+    showToast(t("toastSaved"));
   };
 
   const handleUpload = async (e: FormEvent) => {
@@ -60,12 +62,12 @@ export default function OnboardingPage() {
     if (!selectedFile) return;
     await ob.uploadDocument(selectedFile, docType);
     setSelectedFile(null);
-    showToast("Verification document uploaded");
+    showToast(t("toastUploaded"));
   };
 
   const handleSubmitReview = async () => {
     await ob.submitForReview();
-    showToast("Submitted for admin verification");
+    showToast(t("toastSubmitted"));
   };
 
   return (
@@ -74,38 +76,39 @@ export default function OnboardingPage() {
         tone="sage"
         badge={
           <>
-            <Badge tone="forest">Punjab Verification</Badge>
+            <Badge tone="forest">{t("badge")}</Badge>
             {ob.organization && <StatusChip status={ob.organization.verificationStatus} />}
           </>
         }
-        title="Organization Onboarding"
-        subtitle="Save your branch details, upload PFA / PCC registration documents, and submit for admin review."
-        sticker="3-Step Wizard"
+        title={t("title")}
+        subtitle={t("subtitle")}
+        sticker={t("sticker")}
       />
 
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-        {/* Animated Step Progress */}
         <Card tone="peach" elevated={false} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold uppercase">
-            <span>Onboarding Progress ({completedSteps} / 3 steps)</span>
+            <span>{t("progressLabel", { completed: completedSteps })}</span>
             {ob.organization?.verificationStatus === "APPROVED" && (
-              <Stamp label="Approved" tone="avail" size="sm" />
+              <Stamp label={t("approvedStamp")} tone="avail" size="sm" />
             )}
           </div>
           <ProgressBar
             value={completedSteps}
             max={3}
             tone={completedSteps === 3 ? "avail" : "orange"}
-            label="Organization onboarding completion"
+            label={t("title")}
           />
           <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-extrabold">
-            <span className="rounded-full border-2 border-ink bg-gold px-2 py-1">1. Profile</span>
+            <span className="rounded-full border-2 border-ink bg-gold px-2 py-1">
+              {t("step1Pill")}
+            </span>
             <span
               className={`rounded-full border-2 border-ink px-2 py-1 ${
                 docCount > 0 ? "bg-gold" : "bg-cream"
               }`}
             >
-              2. Documents ({docCount})
+              {t("step2Pill", { count: docCount })}
             </span>
             <span
               className={`rounded-full border-2 border-ink px-2 py-1 ${
@@ -115,13 +118,15 @@ export default function OnboardingPage() {
                   : "bg-cream"
               }`}
             >
-              3. Review
+              {t("step3Pill")}
             </span>
           </div>
         </Card>
 
         {ob.organization?.latestRejectionReason && (
-          <ErrorBanner message={`Rejection reason: ${ob.organization.latestRejectionReason}`} />
+          <ErrorBanner
+            message={t("rejectionPrefix", { reason: ob.organization.latestRejectionReason })}
+          />
         )}
         {ob.error && <ErrorBanner message={ob.error} />}
         {ob.notice && <NoticeBanner>{ob.notice}</NoticeBanner>}
@@ -130,69 +135,71 @@ export default function OnboardingPage() {
           <Card tone="cream" className="shadow-brutal-xl">
             <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-3xl text-ink">1. Profile &amp; Primary Branch</h2>
-                <Badge tone="peach">~400m fuzzed publicly</Badge>
+                <h2 className="text-3xl text-ink">{t("section1Title")}</h2>
+                <Badge tone="peach">{t("fuzzedBadge")}</Badge>
               </div>
 
-              <FieldLabel label="Organization Type">
+              <FieldLabel label={t("orgTypeLabel")}>
                 <Select
                   disabled={Boolean(ob.organization)}
                   value={ob.form.type}
                   onChange={(e) => ob.updateField("type", e.target.value as OrganizationType)}
                 >
-                  <option value="FOOD_DONOR">Food Donor (Restaurant / Bakery / Caterer)</option>
-                  <option value="RECIPIENT_NGO">Recipient Organization (NGO / Welfare Trust)</option>
+                  <option value="FOOD_DONOR">{t("orgTypeDonor")}</option>
+                  <option value="RECIPIENT_NGO">{t("orgTypeNgo")}</option>
                 </Select>
               </FieldLabel>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldLabel label="Legal Name">
+                <FieldLabel label={t("legalNameLabel")}>
                   <Input
                     type="text"
                     required
                     disabled={!canEditIdentity}
                     value={ob.form.legalName}
                     onChange={(e) => ob.updateField("legalName", e.target.value)}
-                    placeholder="Registered legal name"
+                    placeholder={t("legalNamePlaceholder")}
                   />
                 </FieldLabel>
-                <FieldLabel label="Display Name">
+                <FieldLabel label={t("displayNameLabel")}>
                   <Input
                     type="text"
                     required
                     value={ob.form.displayName}
                     onChange={(e) => ob.updateField("displayName", e.target.value)}
-                    placeholder="Public branch/org name"
+                    placeholder={t("displayNamePlaceholder")}
                   />
                 </FieldLabel>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldLabel label="PFA License Number" hint="Required in Punjab">
+                <FieldLabel label={t("pfaLabel")} hint={t("pfaHint")}>
                   <Input
                     type="text"
+                    dir="ltr"
                     disabled={!canEditIdentity}
                     value={ob.form.pfaLicenseNumber}
                     onChange={(e) => ob.updateField("pfaLicenseNumber", e.target.value)}
-                    placeholder="e.g. PFA-LHR-12345"
+                    placeholder="PFA-LHR-12345"
                   />
                 </FieldLabel>
 
                 {ob.form.type === "RECIPIENT_NGO" && (
-                  <FieldLabel label="PCC Registration Number" hint="Required for Punjab NGOs">
+                  <FieldLabel label={t("pccLabel")} hint={t("pccHint")}>
                     <Input
                       type="text"
+                      dir="ltr"
                       disabled={!canEditIdentity}
                       value={ob.form.pccRegistrationNumber}
                       onChange={(e) => ob.updateField("pccRegistrationNumber", e.target.value)}
-                      placeholder="e.g. PCC-PB-67890"
+                      placeholder="PCC-PB-67890"
                     />
                   </FieldLabel>
                 )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldLabel label="Contact Phone">
+                <FieldLabel label={t("contactPhoneLabel")}>
                   <Input
                     type="tel"
                     dir="ltr"
@@ -202,9 +209,10 @@ export default function OnboardingPage() {
                     placeholder="+923001234567"
                   />
                 </FieldLabel>
-                <FieldLabel label="Contact Email">
+                <FieldLabel label={t("contactEmailLabel")}>
                   <Input
                     type="email"
+                    dir="ltr"
                     required
                     value={ob.form.contactEmail}
                     onChange={(e) => ob.updateField("contactEmail", e.target.value)}
@@ -214,7 +222,7 @@ export default function OnboardingPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FieldLabel label="City">
+                <FieldLabel label={t("cityLabel")}>
                   <Input
                     type="text"
                     required
@@ -223,32 +231,29 @@ export default function OnboardingPage() {
                     placeholder="Lahore"
                   />
                 </FieldLabel>
-                <FieldLabel label="Public Area Label" hint="Shown before accept">
+                <FieldLabel label={t("areaLabel")} hint={t("areaHint")}>
                   <Input
                     type="text"
                     required
                     value={ob.form.areaPublicLabel}
                     onChange={(e) => ob.updateField("areaPublicLabel", e.target.value)}
-                    placeholder="e.g. Gulberg III"
+                    placeholder="Gulberg III"
                   />
                 </FieldLabel>
               </div>
 
-              <FieldLabel
-                label="Exact Street Address"
-                hint="Private until reservation ACCEPTED (never shown publicly)"
-              >
+              <FieldLabel label={t("exactAddressLabel")} hint={t("exactAddressHint")}>
                 <Input
                   type="text"
                   required
                   value={ob.form.exactAddress}
                   onChange={(e) => ob.updateField("exactAddress", e.target.value)}
-                  placeholder="Plot / Building / Service Entrance"
+                  placeholder={t("exactAddressPlaceholder")}
                 />
               </FieldLabel>
 
               <div className="grid grid-cols-2 gap-3">
-                <FieldLabel label="Latitude">
+                <FieldLabel label={t("latLabel")}>
                   <Input
                     type="text"
                     dir="ltr"
@@ -257,7 +262,7 @@ export default function OnboardingPage() {
                     onChange={(e) => ob.updateField("lat", e.target.value)}
                   />
                 </FieldLabel>
-                <FieldLabel label="Longitude">
+                <FieldLabel label={t("lngLabel")}>
                   <Input
                     type="text"
                     dir="ltr"
@@ -270,10 +275,10 @@ export default function OnboardingPage() {
 
               <div className="flex flex-wrap gap-3 pt-2">
                 <Button type="button" variant="cream" onClick={ob.useCurrentLocation}>
-                  Use my location
+                  {t("useLocation")}
                 </Button>
                 <Button type="submit" variant="gold" disabled={ob.busy}>
-                  {ob.busy ? "Saving..." : ob.organization ? "Save changes" : "Create organization"}
+                  {ob.busy ? t("saving") : ob.organization ? t("saveChanges") : t("createOrg")}
                 </Button>
               </div>
             </form>
@@ -284,25 +289,22 @@ export default function OnboardingPage() {
           <Reveal delayMs={100}>
             <Card tone="sage" className="space-y-4 shadow-brutal-xl">
               <div className="space-y-1">
-                <h2 className="text-3xl text-ink">2. Private Verification Documents</h2>
-                <p className="text-xs font-bold text-ink/75">
-                  PDF, JPEG, PNG, or WEBP (max 5 MB). Verified by magic bytes and stored in private
-                  storage only.
-                </p>
+                <h2 className="text-3xl text-ink">{t("section2Title")}</h2>
+                <p className="text-xs font-bold text-ink/75">{t("section2Subtitle")}</p>
               </div>
 
               <form onSubmit={(e) => void handleUpload(e)} className="space-y-3">
-                <FieldLabel label="Document Type">
+                <FieldLabel label={t("docTypeLabel")}>
                   <Select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value as DocumentType)}
                   >
-                    <option value="PFA_LICENSE">PFA License</option>
-                    <option value="PCC_CERTIFICATE">PCC Certificate (Punjab NGOs)</option>
-                    <option value="SECP_OR_SOCIETY_REG">SECP / Society Registration</option>
-                    <option value="BUSINESS_TAX_NTN">Business NTN</option>
-                    <option value="REPRESENTATIVE_ID">Representative ID</option>
-                    <option value="OTHER">Other</option>
+                    <option value="PFA_LICENSE">{t("docPfa")}</option>
+                    <option value="PCC_CERTIFICATE">{t("docPcc")}</option>
+                    <option value="SECP_OR_SOCIETY_REG">{t("docSecp")}</option>
+                    <option value="BUSINESS_TAX_NTN">{t("docNtn")}</option>
+                    <option value="REPRESENTATIVE_ID">{t("docRepId")}</option>
+                    <option value="OTHER">{t("docOther")}</option>
                   </Select>
                 </FieldLabel>
 
@@ -314,7 +316,7 @@ export default function OnboardingPage() {
                 />
 
                 <Button type="submit" variant="orange" disabled={ob.busy || !selectedFile}>
-                  {ob.busy ? "Uploading..." : "Upload document"}
+                  {ob.busy ? t("uploading") : t("uploadDoc")}
                 </Button>
               </form>
 
@@ -346,8 +348,8 @@ export default function OnboardingPage() {
                     className="w-full"
                   >
                     {ob.organization.verificationStatus === "REJECTED"
-                      ? "Resubmit for verification review"
-                      : "Submit for verification review"}
+                      ? t("resubmitReview")
+                      : t("submitReview")}
                   </Button>
                 </div>
               )}

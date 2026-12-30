@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   AuthRequiredState,
   Badge,
@@ -18,25 +19,27 @@ import { useAuth } from "@/hooks/use-auth";
 import { useNotifications } from "@/hooks/use-notifications";
 
 export default function NotificationsPage() {
+  const t = useTranslations("notifications");
   const { user, loading: authLoading } = useAuth();
   const n = useNotifications(Boolean(user));
   const { showToast } = useToast();
 
-  if (authLoading) return <LoadingState label="Loading notifications..." cards={2} />;
-  if (!user) return <AuthRequiredState message="Sign in to view your FoodLoop alert inbox." />;
+  if (authLoading) return <LoadingState label={t("loading")} cards={2} />;
+  if (!user) return <AuthRequiredState message={t("authRequired")} />;
 
   return (
     <main className="overflow-x-clip">
       <PageBanner
         tone="gold"
-        badge={<Badge tone="ink">In-App &amp; PWA Web Push</Badge>}
+        badge={<Badge tone="ink">{t("badge")}</Badge>}
         title={
           <>
-            Notifications (
-            <span data-testid="notifications-unread-count">{n.unreadCount}</span> unread)
+            {t("titlePrefix")} (
+            <span data-testid="notifications-unread-count">{n.unreadCount}</span>{" "}
+            {t("unreadSuffix")})
           </>
         }
-        subtitle="Real-time alerts for nearby listings, reservation holds, acceptance, and two-party handovers."
+        subtitle={t("subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-extrabold">
@@ -46,7 +49,7 @@ export default function NotificationsPage() {
                 onChange={(e) => n.setUnreadOnly(e.target.checked)}
                 className="accent-forest"
               />
-              <span>Unread only</span>
+              <span>{t("unreadOnly")}</span>
             </label>
             <Button
               variant="orange"
@@ -54,10 +57,10 @@ export default function NotificationsPage() {
               onClick={() => void n.enableWebPush()}
               data-testid="push-enable-btn"
             >
-              Enable Push Alerts
+              {t("enablePush")}
             </Button>
             <Button variant="cream" size="sm" onClick={() => void n.refresh()}>
-              Refresh
+              {t("refresh")}
             </Button>
           </div>
         }
@@ -74,8 +77,8 @@ export default function NotificationsPage() {
           </div>
         ) : n.items.length === 0 ? (
           <EmptyState
-            title="All caught up"
-            description="Nearby listing alerts, reservation updates, and handover notifications appear here in real time."
+            title={t("emptyTitle")}
+            description={t("emptyDesc")}
             data-testid="notifications-empty"
           />
         ) : (
@@ -100,9 +103,11 @@ export default function NotificationsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/15 pt-2 text-xs font-extrabold">
                     <div className="flex items-center gap-2">
                       <Badge tone={item.readAt ? "peach" : "gold"}>
-                        {item.readAt ? "Read" : "Unread"}
+                        {item.readAt ? t("read") : t("unread")}
                       </Badge>
-                      <span className="text-ink/70">{item.eventType}</span>
+                      <span dir="ltr" className="text-ink/70">
+                        {item.eventType}
+                      </span>
                     </div>
                     {!item.readAt && (
                       <Button
@@ -112,10 +117,10 @@ export default function NotificationsPage() {
                         data-testid={`notification-mark-read-${item.id}`}
                         onClick={async () => {
                           await n.markRead(item.id);
-                          showToast("Marked notification read");
+                          showToast(t("toastMarkedRead"));
                         }}
                       >
-                        Mark as read
+                        {t("markAsRead")}
                       </Button>
                     )}
                   </div>

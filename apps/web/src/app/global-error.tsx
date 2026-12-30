@@ -1,5 +1,12 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
+function readLocaleCookie(): "en" | "ur" {
+  if (typeof document === "undefined") return "en";
+  return document.cookie.includes("foodloop_locale=ur") ? "ur" : "en";
+}
+
 export default function GlobalError({
   error,
   reset,
@@ -7,8 +14,31 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [locale, setLocale] = useState<"en" | "ur">("en");
+
+  useEffect(() => {
+    setLocale(readLocaleCookie());
+  }, []);
+
+  const isUr = locale === "ur";
+  const copy = isUr
+    ? {
+        stamp: "خرابی پیش آگئی",
+        heading: "فوڈ لوپ میں غیر متوقع خرابی پیش آگئی",
+        fallback: "براہ کرم ایپ کو دوبارہ لوڈ کرنے کی کوشش کریں۔",
+        tryAgain: "دوبارہ کوشش کریں",
+        backHome: "ہوم پیج پر واپس",
+      }
+    : {
+        stamp: "Something broke",
+        heading: "FoodLoop hit an unexpected error",
+        fallback: "Please try reloading the application.",
+        tryAgain: "Try again",
+        backHome: "Back to home",
+      };
+
   return (
-    <html lang="en">
+    <html lang={locale} dir={isUr ? "rtl" : "ltr"}>
       <body
         style={{
           margin: 0,
@@ -26,7 +56,7 @@ export default function GlobalError({
             aria-hidden="true"
             style={{
               position: "absolute",
-              right: "-6px",
+              insetInlineEnd: "-6px",
               top: "-16px",
               transform: "rotate(6deg)",
               backgroundColor: "#c4452d",
@@ -36,11 +66,11 @@ export default function GlobalError({
               padding: "4px 14px",
               fontSize: "13px",
               fontWeight: 800,
-              textTransform: "uppercase",
+              textTransform: isUr ? "none" : "uppercase",
               boxShadow: "3px 3px 0 #2b3022",
             }}
           >
-            Something broke
+            {copy.stamp}
           </span>
           <div
             style={{
@@ -54,12 +84,12 @@ export default function GlobalError({
             <h1
               style={{
                 margin: "0 0 12px",
-                fontSize: "48px",
-                lineHeight: 0.95,
-                textTransform: "uppercase",
+                fontSize: isUr ? "38px" : "48px",
+                lineHeight: isUr ? 1.25 : 0.95,
+                textTransform: isUr ? "none" : "uppercase",
               }}
             >
-              FoodLoop hit an unexpected error
+              {copy.heading}
             </h1>
             <p
               style={{
@@ -72,7 +102,7 @@ export default function GlobalError({
                 marginBottom: "22px",
               }}
             >
-              {error.message || "Please try reloading the application."}
+              {error.message || copy.fallback}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
               <button
@@ -89,7 +119,7 @@ export default function GlobalError({
                   boxShadow: "4px 4px 0 #2b3022",
                 }}
               >
-                Try again
+                {copy.tryAgain}
               </button>
               <a
                 href="/"
@@ -104,7 +134,7 @@ export default function GlobalError({
                   boxShadow: "4px 4px 0 #2b3022",
                 }}
               >
-                Back to home
+                {copy.backHome}
               </a>
             </div>
           </div>

@@ -1,3 +1,6 @@
+"use client";
+
+import { useTranslations } from "next-intl";
 import type { HTMLAttributes, ReactNode } from "react";
 
 export type BadgeTone =
@@ -67,7 +70,11 @@ const STATUS_TONE_MAP: Record<string, BadgeTone> = {
   EXPIRED: "ink",
   WITHDRAWN: "ink",
   ARCHIVED: "ink",
+  SUBMITTED: "soon",
+  PURGED: "ink",
 };
+
+const KNOWN_STATUS_KEYS = new Set(Object.keys(STATUS_TONE_MAP));
 
 export function StatusChip({
   status,
@@ -78,10 +85,12 @@ export function StatusChip({
   className?: string;
   "data-testid"?: string;
 }) {
+  const t = useTranslations("status");
   const tone = STATUS_TONE_MAP[status] ?? "cream";
+  const label = KNOWN_STATUS_KEYS.has(status) ? t(status) : status;
   return (
     <Badge tone={tone} data-testid={testId} className={className}>
-      {status}
+      {label}
     </Badge>
   );
 }

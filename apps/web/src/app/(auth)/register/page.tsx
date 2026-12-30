@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import {
   Badge,
@@ -17,6 +18,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { ApiError } from "@/lib/api-client";
 
 export default function RegisterPage() {
+  const t = useTranslations("auth.register");
   const router = useRouter();
   const { register } = useAuth();
   const { showToast } = useToast();
@@ -38,10 +40,10 @@ export default function RegisterPage() {
         password,
         phone: phone.trim() || undefined,
       });
-      showToast("Account created! Complete organization onboarding next.");
+      showToast(t("toastCreated"));
       router.push("/onboarding");
     } catch (err) {
-      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Registration failed.");
+      setError(err instanceof ApiError ? `${err.code}: ${err.message}` : t("errorFallback"));
     } finally {
       setBusy(false);
     }
@@ -52,21 +54,18 @@ export default function RegisterPage() {
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1.05fr]">
         <Reveal className="hidden lg:block">
           <Card tone="orange" className="space-y-5 p-8 shadow-brutal-xl">
-            <Badge tone="ink">Two-Step Onboarding</Badge>
-            <h2 className="text-6xl text-ink">Join the Punjab pilot.</h2>
-            <p className="text-base font-semibold text-ink/90">
-              Create your coordinator login first, then submit your bakery, restaurant, or welfare
-              organization for PFA / PCC administrative verification.
-            </p>
+            <Badge tone="ink">{t("sideBadge")}</Badge>
+            <h2 className="text-6xl text-ink">{t("sideTitle")}</h2>
+            <p className="text-base font-semibold text-ink/90">{t("sideBody")}</p>
             <ol className="space-y-2.5 text-sm font-extrabold text-ink">
               <li className="rounded-[14px] border-2 border-ink bg-cream px-3.5 py-2.5">
-                1. Create coordinator account (takes 20 seconds)
+                {t("step1")}
               </li>
               <li className="rounded-[14px] border-2 border-ink bg-gold px-3.5 py-2.5">
-                2. Enter branch details &amp; upload PFA / PCC credentials
+                {t("step2")}
               </li>
               <li className="rounded-[14px] border-2 border-ink bg-sage px-3.5 py-2.5">
-                3. Start listing or claiming verified surplus rescues
+                {t("step3")}
               </li>
             </ol>
           </Card>
@@ -75,17 +74,15 @@ export default function RegisterPage() {
         <Reveal delayMs={80}>
           <Card tone="sage" className="space-y-5 shadow-brutal-xl sm:p-8">
             <div className="space-y-2">
-              <Badge tone="gold">Step 1 of 2</Badge>
-              <h1 className="text-4xl text-ink sm:text-5xl">Create coordinator account</h1>
-              <p className="text-sm font-semibold text-ink/80">
-                After registration, you&apos;ll onboard your Food Donor branch or Recipient NGO.
-              </p>
+              <Badge tone="gold">{t("formBadge")}</Badge>
+              <h1 className="text-4xl text-ink sm:text-5xl">{t("title")}</h1>
+              <p className="text-sm font-semibold text-ink/80">{t("subtitle")}</p>
             </div>
 
             {error && <ErrorBanner message={error} />}
 
             <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-              <FieldLabel label="Full Name">
+              <FieldLabel label={t("fullNameLabel")}>
                 <Input
                   type="text"
                   required
@@ -94,13 +91,14 @@ export default function RegisterPage() {
                   data-testid="register-fullname"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Bilal Ahmed"
+                  placeholder={t("fullNamePlaceholder")}
                 />
               </FieldLabel>
 
-              <FieldLabel label="Email">
+              <FieldLabel label={t("emailLabel")}>
                 <Input
                   type="email"
+                  dir="ltr"
                   required
                   autoComplete="email"
                   data-testid="register-email"
@@ -110,9 +108,10 @@ export default function RegisterPage() {
                 />
               </FieldLabel>
 
-              <FieldLabel label="Phone" hint="Optional">
+              <FieldLabel label={t("phoneLabel")} hint={t("optionalHint")}>
                 <Input
                   type="tel"
+                  dir="ltr"
                   autoComplete="tel"
                   data-testid="register-phone"
                   value={phone}
@@ -121,16 +120,17 @@ export default function RegisterPage() {
                 />
               </FieldLabel>
 
-              <FieldLabel label="Password" hint="Minimum 10 characters">
+              <FieldLabel label={t("passwordLabel")} hint={t("passwordHint")}>
                 <Input
                   type="password"
+                  dir="ltr"
                   required
                   minLength={10}
                   autoComplete="new-password"
                   data-testid="register-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Use a strong passphrase"
+                  placeholder={t("passwordPlaceholder")}
                 />
               </FieldLabel>
 
@@ -142,14 +142,14 @@ export default function RegisterPage() {
                 data-testid="register-submit"
                 className="w-full"
               >
-                {busy ? "Creating account..." : "Create account"}
+                {busy ? t("submitting") : t("submit")}
               </Button>
             </form>
 
             <p className="border-t-2 border-ink/15 pt-4 text-xs font-bold">
-              Already have an account?{" "}
+              {t("alreadyHaveAccount")}{" "}
               <Link href="/login" className="underline hover:text-forest">
-                Sign in
+                {t("signIn")}
               </Link>
             </p>
           </Card>

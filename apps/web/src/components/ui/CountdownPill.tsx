@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 export interface CountdownPillProps {
@@ -15,7 +16,13 @@ interface TickState {
   urgency: "normal" | "amber" | "red";
 }
 
-function computeTick(targetMs: number, nowMs: number, expiredLabel: string): TickState {
+function computeTick(
+  targetMs: number,
+  nowMs: number,
+  expiredLabel: string,
+  formatHoursMins: (hours: number, mins: number) => string,
+  formatMinsSecs: (mins: number, secs: string) => string
+): TickState {
   const diffSec = Math.floor((targetMs - nowMs) / 1000);
   if (diffSec <= 0) {
     return { label: expiredLabel, urgency: "red" };
@@ -25,8 +32,8 @@ function computeTick(targetMs: number, nowMs: number, expiredLabel: string): Tic
   const secs = diffSec % 60;
   const label =
     hours > 0
-      ? `${hours}h ${mins}m left`
-      : `${mins}m ${String(secs).padStart(2, "0")}s left`;
+      ? formatHoursMins(hours, mins)
+      : formatMinsSecs(mins, String(secs).padStart(2, "0"));
 
   if (diffSec < 900) return { label, urgency: "red" };
   if (diffSec < 3600) return { label, urgency: "amber" };
@@ -34,28 +41,37 @@ function computeTick(targetMs: number, nowMs: number, expiredLabel: string): Tic
 }
 
 /**
- * Hydration-safe live ticking countdown pill:
- * - SSR & first client paint render a deterministic neutral label (no Date.now() mismatch).
- * - useEffect starts the 1-second client ticker and applies amber (<60m) / pulsing red (<15m).
+ * Hydration-safe live ticking countdown pill with localized labels.
  */
 export function CountdownPill({
   targetIso,
   prefix,
-  expiredLabel = "Expired",
+  expiredLabel,
   className = "",
   "data-testid": testId,
 }: CountdownPillProps) {
+  const t = useTranslations("feedback");
+  const resolvedExpired = expiredLabel ?? t("expired");
   const [tick, setTick] = useState<TickState | null>(null);
 
   useEffect(() => {
     const targetMs = Date.parse(targetIso);
     if (Number.isNaN(targetMs)) return;
 
-    const update = () => setTick(computeTick(targetMs, Date.now(), expiredLabel));
+    const update = () =>
+      setTick(
+        computeTick(
+          targetMs,
+          Date.now(),
+          resolvedExpired,
+          (hours, mins) => t("hoursMinsLeft", { hours, mins }),
+          (mins, secs) => t("minsSecsLeft", { mins, secs })
+        )
+      );
     update();
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
-  }, [targetIso, expiredLabel]);
+  }, [targetIso, resolvedExpired, t]);
 
   const urgencyStyles =
     tick?.urgency === "red"
@@ -76,7 +92,7 @@ export function CountdownPill({
         .join(" ")}
     >
       {prefix ? `${prefix} ` : ""}
-      {tick ? tick.label : "Calculating..."}
+      {tick ? tick.label : t("calculating")}
     </span>
   );
 }
