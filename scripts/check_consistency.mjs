@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FoodLoop Documentation, Antigravity Rules/Skills, Drizzle/PostGIS & Invariant Consistency Checker.
+ * FoodLoop Repository, Rules/Skills, Drizzle/PostGIS & Safety Invariant Consistency Checker.
  * Run before every commit (`node scripts/check_consistency.mjs` or `pnpm run check:docs`).
  */
 import fs from "node:fs";
@@ -24,10 +24,9 @@ function read(rel) {
   return full ? fs.readFileSync(full, "utf8") : "";
 }
 
-// 1. Required scaffold, config, schema, contract, and documentation files
+// 1. Required scaffold, config, schema, brand assets, contracts, and core documentation files
 const requiredFiles = [
   "AGENTS.md",
-  "ANTIGRAVITY_MASTER_PROMPT.md",
   "README.md",
   "SECURITY.md",
   "CONTRIBUTING.md",
@@ -37,11 +36,13 @@ const requiredFiles = [
   ".nvmrc",
   ".gitignore",
   "docker-compose.yml",
+  "docker-compose.prod.yml",
   "drizzle.config.ts",
   "package.json",
   "pnpm-workspace.yaml",
   "tsconfig.base.json",
   ".github/workflows/ci.yml",
+  ".github/workflows/deploy-images.yml",
   "configs/reservation_policy.yaml",
   "configs/geospatial.yaml",
   "configs/compliance_punjab.yaml",
@@ -49,6 +50,7 @@ const requiredFiles = [
   "database/drizzle/schema.ts",
   "database/sql/001_postgis_and_invariants.sql",
   "database/sql/002_seed_synthetic_punjab.sql",
+  "database/migrations/meta/_journal.json",
   "packages/contracts/package.json",
   "packages/contracts/tsconfig.json",
   "packages/contracts/src/index.ts",
@@ -56,33 +58,20 @@ const requiredFiles = [
   "packages/contracts/src/schemas.ts",
   "packages/contracts/src/state-machine.ts",
   "packages/contracts/src/compliance.ts",
+  "packages/contracts/src/ai.ts",
   "packages/contracts/test/rules.test.ts",
-  "database/migrations/meta/_journal.json",
+  "apps/web/src/app/icon.svg",
+  "apps/web/public/foodloop-logo.svg",
   "scripts/init_db.mjs",
-  "reports/TEMPLATE_phase0_concurrency_poc.md",
-  "docs/PRD.md",
-  "docs/TRD.md",
-  "docs/TDD.md",
-  "docs/SRS.md",
-  "docs/ROADMAP.md",
-  "docs/DEVELOPMENT_PLAN.md",
-  "docs/LESSONS_FROM_PROTOTYPE.md",
-  "docs/MVP_FAST_TRACK.md",
-  "docs/AI_AGENT_ARCHITECTURE.md",
+  "scripts/run_db_tests.mjs",
+  "reports/phase0_concurrency_poc.md",
+  "reports/phase3_load_test.md",
   "docs/ARCHITECTURE.md",
   "docs/DATABASE_SCHEMA.md",
   "docs/API_DOCUMENTATION.md",
-  "docs/TESTING_STRATEGY.md",
   "docs/DEPLOYMENT.md",
-  "docs/DECISION_LOG.md",
-  "docs/UI_SPEC.md",
-  "docs/RESEARCH_AND_VERIFICATION.md",
-  "docs/ANTIGRAVITY_GUIDE.md",
-  "docs/PRIVACY_AND_TERMS_DRAFT.md",
-  "docs/REVIEW_REPORT.md",
-  "docs/CHANGELOG.md",
-  "docs/RISKS_AND_VALIDATION.md",
-  "scripts/run_db_tests.mjs",
+  "docs/RUNBOOK_BACKUP_RESTORE.md",
+  "docs/AI_AGENT_ARCHITECTURE.md",
 ];
 for (const f of requiredFiles) mustExist(f);
 
@@ -137,7 +126,7 @@ for (const skill of expectedSkills) {
 // 5. Verify critical domain & safety invariants in configs and schema
 const agentYaml = read("configs/agent.yaml");
 if (!agentYaml.includes("enabled: false")) {
-  errors.push("configs/agent.yaml MUST keep post_mvp_ai_assistant.enabled: false in MVP.");
+  errors.push("configs/agent.yaml MUST keep post_mvp_ai_assistant.enabled: false as the safe-off default.");
 }
 if (!agentYaml.includes("food_safety_certification: false")) {
   errors.push("configs/agent.yaml MUST explicitly set food_safety_certification: false.");
@@ -198,21 +187,13 @@ if (envExample.includes("eyJhbGci")) {
 const compose = read("docker-compose.yml");
 if (compose.includes("minio/minio")) errors.push("docker-compose.yml uses the unmaintained minio/minio image (ADR-019).");
 
-// Every `docs/X.md` mentioned anywhere must exist
-const mdFiles = ["README.md", "AGENTS.md", "ANTIGRAVITY_MASTER_PROMPT.md", "CONTRIBUTING.md"].concat(
-  fs.readdirSync(path.join(ROOT, "docs")).map((f) => `docs/${f}`)
+// 8. Every `docs/X.md` referenced in README, CONTRIBUTING, or kept docs must exist
+const mdFiles = ["README.md", "CONTRIBUTING.md"].concat(
+  fs.readdirSync(path.join(ROOT, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)
 );
 for (const file of mdFiles) {
   for (const [ref] of read(file).matchAll(/docs\/[A-Z0-9_]+\.md/g)) {
     if (!fs.existsSync(path.join(ROOT, ref))) errors.push(`${file} references missing file ${ref}`);
-  }
-}
-
-// Ticket IDs in skills must exist in the development plan
-const plan = read("docs/DEVELOPMENT_PLAN.md");
-for (const skill of expectedSkills) {
-  for (const [id] of read(`.agents/skills/${skill}/SKILL.md`).matchAll(/T\d\.\d+/g)) {
-    if (!plan.includes(`**${id}**`)) errors.push(`skill ${skill} mentions unknown ticket ${id}`);
   }
 }
 

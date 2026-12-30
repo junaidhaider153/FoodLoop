@@ -4,7 +4,7 @@
 
 ## 1. Local development (no cloud accounts)
 
-See `docs/MVP_FAST_TRACK.md`. Services from `docker-compose.yml`:
+Services from `docker-compose.yml`:
 - PostgreSQL 16 + PostGIS 3.4: `localhost:5432`
 - SeaweedFS S3 API: `localhost:8333` (buckets created on start; no anonymous access)
 - Mailpit: SMTP `localhost:1025`, inbox `http://localhost:8025`

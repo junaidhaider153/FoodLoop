@@ -31,9 +31,16 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "FoodLoop — Concurrency-Safe Food Rescue",
+  title: {
+    default: "FoodLoop — Concurrency-Safe Food Rescue",
+    template: "%s | FoodLoop",
+  },
   description:
-    "Verified food donors and welfare organizations coordinating surplus food rescues in Punjab, Pakistan.",
+    "Open-source, concurrency-safe surplus food rescue and donation coordination connecting verified food donors with verified NGOs in Punjab, Pakistan.",
+  applicationName: "FoodLoop",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

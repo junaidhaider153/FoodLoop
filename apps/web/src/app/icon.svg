@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="FoodLoop">
+  <!-- Hard neo-brutalist offset shadow -->
+  <rect x="7" y="7" width="52" height="52" rx="15" fill="#2b3022" />
+  <!-- Cream badge surface -->
+  <rect x="3" y="3" width="52" height="52" rx="15" fill="#fff4ec" stroke="#2b3022" stroke-width="3.5" />
+  <!-- Dual-color FoodLoop ring (Forest 270deg + Orange 90deg right arc) with ink ring contour -->
+  <circle cx="29" cy="29" r="16.5" fill="none" stroke="#2b3022" stroke-width="11" />
+  <circle cx="29" cy="29" r="16.5" fill="none" stroke="#2F5D3A" stroke-width="7.5" />
+  <path
+    d="M 40.67 17.33 A 16.5 16.5 0 0 1 40.67 40.67"
+    fill="none"
+    stroke="#FF7A3D"
+    stroke-width="7.5"
+    stroke-linecap="butt"
+  />
+  <!-- Subtle gold center spark -->
+  <circle cx="29" cy="29" r="4.5" fill="#FFC93C" stroke="#2b3022" stroke-width="2" />
+</svg>
