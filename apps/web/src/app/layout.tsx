@@ -30,16 +30,42 @@ const notoNaskhArabic = Noto_Naskh_Arabic({
   display: "swap",
 });
 
+function resolveMetadataBase(): URL {
+  const explicit = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (explicit) return new URL(explicit);
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) return new URL(`https://${vercelProd}`);
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  if (vercelUrl) return new URL(`https://${vercelUrl}`);
+  return new URL("http://localhost:3000");
+}
+
+const SITE_TITLE = "FoodLoop — Concurrency-Safe Food Rescue";
+const SITE_DESCRIPTION =
+  "Open-source, concurrency-safe surplus food rescue and donation coordination connecting verified food donors with verified NGOs in Punjab, Pakistan.";
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: {
-    default: "FoodLoop — Concurrency-Safe Food Rescue",
+    default: SITE_TITLE,
     template: "%s | FoodLoop",
   },
-  description:
-    "Open-source, concurrency-safe surplus food rescue and donation coordination connecting verified food donors with verified NGOs in Punjab, Pakistan.",
+  description: SITE_DESCRIPTION,
   applicationName: "FoodLoop",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "FoodLoop",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
