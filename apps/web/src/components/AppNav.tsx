@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
 import { Button, ButtonLink, FoodLoopLogo } from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
+import { apiClient } from "@/lib/api-client";
+
+const LOCALE_COOKIE_NAME = "foodloop_locale";
 
 function NavPill({
   href,
@@ -36,12 +41,35 @@ function NavPill({
  * Tactile neo-brutalist top bar:
  * - Flush & borderless on the public landing page `/` (matching the poster aesthetic).
  * - Preserves all `nav-*` `data-testid` links directly visible & clickable at 360px.
+ * - Includes EN / اردو locale switcher updating cookie, `<html dir>`, and `PATCH /users/me`.
  */
 export function AppNav() {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("nav");
+  const [switchingLocale, setSwitchingLocale] = useState(false);
+
   const isAdmin = user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN";
   const isCleanLandingNav = pathname === "/" && !user;
+  const nextLocale: "en" | "ur" = locale === "ur" ? "en" : "ur";
+
+  const handleLocaleToggle = async () => {
+    setSwitchingLocale(true);
+    try {
+      document.cookie = `${LOCALE_COOKIE_NAME}=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
+      document.documentElement.lang = nextLocale;
+      document.documentElement.dir = nextLocale === "ur" ? "rtl" : "ltr";
+
+      if (user) {
+        await apiClient.updateMe({ preferredLocale: nextLocale }).catch(() => undefined);
+      }
+      router.refresh();
+    } finally {
+      setSwitchingLocale(false);
+    }
+  };
 
   return (
     <header
@@ -53,15 +81,25 @@ export function AppNav() {
     >
       <div className="mx-auto max-w-[1240px] space-y-2.5 px-4 py-4 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href="/" data-testid="nav-home" className="no-underline">
+          <Link href="/" data-testid="nav-home" className="no-underline" dir="ltr">
             <FoodLoopLogo size="md" />
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <NavPill href="/help" label="Help" testId="nav-help" active={pathname === "/help"} />
+            <button
+              type="button"
+              disabled={switchingLocale}
+              data-testid="locale-switcher"
+              aria-label={locale === "ur" ? "Switch language to English" : "زبان اردو میں تبدیل کریں"}
+              onClick={() => void handleLocaleToggle()}
+              className="brutal-press-sm inline-flex items-center rounded-full border-2 border-ink bg-peach px-3 py-1 text-xs font-extrabold text-ink cursor-pointer whitespace-nowrap"
+            >
+              {locale === "ur" ? t("switchToEnglish") : t("switchToUrdu")}
+            </button>
+            <NavPill href="/help" label={t("help")} testId="nav-help" active={pathname === "/help"} />
             {loading ? (
               <span className="rounded-full border-2 border-ink bg-peach px-3 py-1 text-xs font-bold">
-                Checking...
+                {t("checking")}
               </span>
             ) : user ? (
               <>
@@ -77,16 +115,16 @@ export function AppNav() {
                   data-testid="nav-logout"
                   onClick={() => void logout()}
                 >
-                  Logout
+                  {t("logout")}
                 </Button>
               </>
             ) : (
               <>
                 <ButtonLink href="/login" variant="gold" size="sm" data-testid="nav-login">
-                  Login
+                  {t("login")}
                 </ButtonLink>
                 <ButtonLink href="/register" variant="forest" size="sm" data-testid="nav-register">
-                  Register
+                  {t("register")}
                 </ButtonLink>
               </>
             )}
@@ -100,43 +138,43 @@ export function AppNav() {
           >
             <NavPill
               href="/onboarding"
-              label="Onboarding"
+              label={t("onboarding")}
               testId="nav-onboarding"
               active={pathname.startsWith("/onboarding")}
             />
             <NavPill
               href="/donor/listings"
-              label="Donor Listings"
+              label={t("donorListings")}
               testId="nav-donor-listings"
               active={pathname.startsWith("/donor/listings")}
             />
             <NavPill
               href="/donor/requests"
-              label="Donor Requests"
+              label={t("donorRequests")}
               testId="nav-donor-requests"
               active={pathname.startsWith("/donor/requests") || pathname.startsWith("/donor/handover")}
             />
             <NavPill
               href="/ngo/discover"
-              label="Discover"
+              label={t("discover")}
               testId="nav-ngo-discover"
               active={pathname.startsWith("/ngo/discover")}
             />
             <NavPill
               href="/ngo/reservations"
-              label="NGO Reservations"
+              label={t("ngoReservations")}
               testId="nav-ngo-reservations"
               active={pathname.startsWith("/ngo/reservations")}
             />
             <NavPill
               href="/notifications"
-              label="Notifications"
+              label={t("notifications")}
               testId="nav-notifications"
               active={pathname.startsWith("/notifications")}
             />
             <NavPill
               href="/exports"
-              label="Reports & Impact"
+              label={t("exports")}
               testId="nav-exports"
               active={pathname.startsWith("/exports")}
             />
@@ -144,13 +182,13 @@ export function AppNav() {
               <>
                 <NavPill
                   href="/admin/organizations"
-                  label="Admin Queue"
+                  label={t("adminQueue")}
                   testId="nav-admin-queue"
                   active={pathname.startsWith("/admin/organizations")}
                 />
                 <NavPill
                   href="/admin/disputes"
-                  label="Admin Disputes"
+                  label={t("adminDisputes")}
                   testId="nav-admin-disputes"
                   active={pathname.startsWith("/admin/disputes")}
                 />

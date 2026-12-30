@@ -8,6 +8,6 @@ export interface OutboxJob {
 }
 
 export interface NotificationChannel {
-  readonly channel: "EMAIL" | "WEB_PUSH";
+  readonly channel: "EMAIL" | "WEB_PUSH" | "WEBHOOK";
   deliver(job: OutboxJob): Promise<void>;
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Anton, Bricolage_Grotesque } from "next/font/google";
+import { Anton, Bricolage_Grotesque, Noto_Naskh_Arabic } from "next/font/google";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppNav } from "@/components/AppNav";
 import { PageTransition, ToastProvider } from "@/components/ui";
@@ -23,6 +23,13 @@ const bricolage = Bricolage_Grotesque({
   display: "swap",
 });
 
+const notoNaskhArabic = Noto_Naskh_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "600", "700"],
+  variable: "--font-urdu",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "FoodLoop — Concurrency-Safe Food Rescue",
   description:
@@ -32,11 +39,18 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const tApp = await getTranslations("app");
+  const tFooter = await getTranslations("footer");
+  const dir = locale === "ur" ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} className={`${anton.variable} ${bricolage.variable}`}>
+    <html
+      lang={locale}
+      dir={dir}
+      className={`${anton.variable} ${bricolage.variable} ${notoNaskhArabic.variable}`}
+    >
       <body className="flex min-h-screen flex-col bg-cream font-sans text-ink antialiased overflow-x-clip">
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           <AuthProvider>
             <ToastProvider>
               <AppNav />
@@ -46,31 +60,31 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <footer className="border-t-[3px] border-ink bg-ink px-4 py-5 text-center text-sm font-semibold text-cream">
                 <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-3 sm:flex-row">
                   <p className="font-display text-lg normal-case tracking-wide text-gold">
-                    FoodLoop · Punjab Pilot
+                    {tApp("pilotBadge")}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-bold">
                     <Link href="/help" data-testid="footer-help" className="underline hover:text-gold">
-                      Rescue Guide &amp; Help
+                      {tFooter("help")}
                     </Link>
                     <Link
                       href="/privacy"
                       data-testid="footer-privacy"
                       className="underline hover:text-gold"
                     >
-                      Privacy Notice (PECA)
+                      {tFooter("privacy")}
                     </Link>
                     <Link
                       href="/terms"
                       data-testid="footer-terms"
                       className="underline hover:text-gold"
                     >
-                      Operational Terms
+                      {tFooter("terms")}
                     </Link>
                     <a
                       href="/.well-known/security.txt"
                       className="underline hover:text-gold"
                     >
-                      Security Contact
+                      {tFooter("security")}
                     </a>
                   </div>
                 </div>

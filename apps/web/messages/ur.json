@@ -1,0 +1,31 @@
+{
+  "app": {
+    "name": "فوڈ لوپ",
+    "tagline": "محفوظ خوراک کی بچت اور عطیات کی ہم آہنگی کا پلیٹ فارم",
+    "pilotBadge": "فوڈ لوپ · پنجاب پائلٹ"
+  },
+  "nav": {
+    "help": "مدد",
+    "checking": "جاری ہے...",
+    "login": "لاگ ان",
+    "register": "رجسٹر",
+    "logout": "لاگ آؤٹ",
+    "onboarding": "تنظیم کی تصدیق",
+    "donorListings": "عطیہ فہرستیں",
+    "donorRequests": "عطیہ درخواستیں",
+    "discover": "قریبی خوراک",
+    "ngoReservations": "این جی او بکنگ",
+    "notifications": "اطلاعات",
+    "exports": "رپورٹس اور اثرات",
+    "adminQueue": "ایڈمن قطار",
+    "adminDisputes": "تنازعات",
+    "switchToUrdu": "اردو",
+    "switchToEnglish": "EN"
+  },
+  "footer": {
+    "help": "رہنمائی اور مدد",
+    "privacy": "پرائیویسی نوٹس (PECA)",
+    "terms": "استعمال کی شرائط",
+    "security": "سیکیورٹی رابطہ"
+  }
+}

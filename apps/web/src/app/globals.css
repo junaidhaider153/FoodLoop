@@ -49,6 +49,23 @@ h3,
   letter-spacing: -0.01em;
 }
 
+/* Urdu RTL typography harmony (T4.4) — preserves LTR Anton/Bricolage untouched */
+html[dir="rtl"],
+html[dir="rtl"] body {
+  font-family: var(--font-urdu), var(--font-bricolage), system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] .font-display-heading {
+  font-family: var(--font-urdu), var(--font-anton), sans-serif;
+  line-height: 1.25;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;

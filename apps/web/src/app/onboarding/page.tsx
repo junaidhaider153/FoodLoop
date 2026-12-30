@@ -195,6 +195,7 @@ export default function OnboardingPage() {
                 <FieldLabel label="Contact Phone">
                   <Input
                     type="tel"
+                    dir="ltr"
                     required
                     value={ob.form.contactPhone}
                     onChange={(e) => ob.updateField("contactPhone", e.target.value)}
@@ -250,6 +251,7 @@ export default function OnboardingPage() {
                 <FieldLabel label="Latitude">
                   <Input
                     type="text"
+                    dir="ltr"
                     required
                     value={ob.form.lat}
                     onChange={(e) => ob.updateField("lat", e.target.value)}
@@ -258,6 +260,7 @@ export default function OnboardingPage() {
                 <FieldLabel label="Longitude">
                   <Input
                     type="text"
+                    dir="ltr"
                     required
                     value={ob.form.lng}
                     onChange={(e) => ob.updateField("lng", e.target.value)}

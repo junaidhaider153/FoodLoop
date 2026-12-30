@@ -178,6 +178,7 @@ export default function NgoPickupPassPage() {
                   <div className="p-6 text-center">
                     <Badge tone="ink">One-Time Driver Code</Badge>
                     <p
+                      dir="ltr"
                       data-testid="pickup-pass-pin"
                       className="mt-2 font-display-heading text-6xl tracking-[0.2em] text-ink sm:text-7xl"
                     >
@@ -228,7 +229,10 @@ export default function NgoPickupPassPage() {
 
                     <div className="rounded-[14px] border-2 border-ink bg-peach p-2.5 text-xs font-semibold">
                       <p className="break-all">
-                        Token: <code data-testid="pickup-pass-token">{h.pass.qrToken}</code>
+                        Token:{" "}
+                        <code dir="ltr" data-testid="pickup-pass-token">
+                          {h.pass.qrToken}
+                        </code>
                       </p>
                       <p className="mt-1 text-ink/75">
                         Valid until: {new Date(h.pass.expiresAt).toLocaleString()}

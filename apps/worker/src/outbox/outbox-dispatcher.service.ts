@@ -1,9 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import type pg from "pg";
 import { WORKER_DATABASE_POOL } from "../database/worker-database.module.js";
 import type { OutboxJob } from "./notification-channel.interface.js";
 import { SmtpOutboxChannel } from "./smtp-outbox.channel.js";
 import { WebPushOutboxChannel } from "./web-push-outbox.channel.js";
+import { WhatsappWebhookChannel } from "./whatsapp-webhook.channel.js";
 
 /**
  * Policy constants matching configs/reservation_policy.yaml: outbox_worker
@@ -40,7 +41,8 @@ export class OutboxDispatcherService {
   constructor(
     @Inject(WORKER_DATABASE_POOL) private readonly pool: pg.Pool,
     private readonly smtpChannel: SmtpOutboxChannel,
-    private readonly webPushChannel: WebPushOutboxChannel
+    private readonly webPushChannel: WebPushOutboxChannel,
+    @Optional() private readonly webhookChannel?: WhatsappWebhookChannel
   ) {}
 
   private async claimBatch(batchSize: number): Promise<OutboxJob[]> {
@@ -94,6 +96,10 @@ export class OutboxDispatcherService {
     }
     if (job.channel === "WEB_PUSH") {
       await this.webPushChannel.deliver(job);
+      return;
+    }
+    if (job.channel === "WEBHOOK") {
+      await this.webhookChannel?.deliver(job);
       return;
     }
     // IN_APP is written directly in the business transaction (ADR-023)

@@ -221,6 +221,7 @@ export default function NgoDiscoverPage() {
                 <FieldLabel label="Collector Phone" hint="Optional">
                   <Input
                     type="tel"
+                    dir="ltr"
                     data-testid="reserve-collector-phone"
                     value={d.activeReserve.collectorPhone}
                     onChange={(e) => d.updateReserveField("collectorPhone", e.target.value)}
@@ -231,7 +232,7 @@ export default function NgoDiscoverPage() {
 
               <div className="rounded-[14px] border-2 border-ink bg-peach px-3 py-2 text-xs font-bold">
                 Retry-safe key (kept across network retries):{" "}
-                <code data-testid="reserve-idempotency-key" className="break-all font-mono">
+                <code dir="ltr" data-testid="reserve-idempotency-key" className="break-all font-mono">
                   {d.activeReserve.idempotencyKey}
                 </code>
               </div>
@@ -306,8 +307,11 @@ export default function NgoDiscoverPage() {
                       <div>
                         <h2 className="text-3xl text-ink">{item.title}</h2>
                         <p className="mt-1 text-xs font-extrabold text-forest">
-                          {item.donorDisplayName} · {formatDistance(item.distanceMeters)} ·{" "}
-                          {item.areaPublicLabel}, {item.city}
+                          {item.donorDisplayName} ·{" "}
+                          <span dir="ltr" className="inline-block">
+                            {formatDistance(item.distanceMeters)}
+                          </span>{" "}
+                          · {item.areaPublicLabel}, {item.city}
                         </p>
                       </div>
 

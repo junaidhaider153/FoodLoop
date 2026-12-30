@@ -4,6 +4,7 @@ import { ExpirySweepService } from "./expiry/expiry-sweep.service.js";
 import { OutboxDispatcherService } from "./outbox/outbox-dispatcher.service.js";
 import { SmtpOutboxChannel } from "./outbox/smtp-outbox.channel.js";
 import { WebPushOutboxChannel } from "./outbox/web-push-outbox.channel.js";
+import { WhatsappWebhookChannel } from "./outbox/whatsapp-webhook.channel.js";
 import { RetentionPurgeService } from "./retention/retention-purge.service.js";
 
 /**
@@ -18,6 +19,7 @@ import { RetentionPurgeService } from "./retention/retention-purge.service.js";
     ExpirySweepService,
     SmtpOutboxChannel,
     WebPushOutboxChannel,
+    WhatsappWebhookChannel,
     OutboxDispatcherService,
     RetentionPurgeService,
   ],

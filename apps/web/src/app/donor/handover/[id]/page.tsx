@@ -128,6 +128,7 @@ export default function DonorHandoverPage() {
                 <FieldLabel label="6-Digit Pickup PIN" hint="5 wrong tries revokes the pass">
                   <Input
                     type="text"
+                    dir="ltr"
                     inputMode="numeric"
                     pattern="\d{6}"
                     maxLength={6}
@@ -143,6 +144,7 @@ export default function DonorHandoverPage() {
                 </FieldLabel>
 
                 <div
+                  dir="ltr"
                   aria-label="PIN numeric keypad"
                   data-testid="donor-pin-keypad"
                   className="grid grid-cols-3 gap-2.5"
@@ -188,6 +190,7 @@ export default function DonorHandoverPage() {
                   <summary className="cursor-pointer">Or paste QR Pass Token instead of PIN</summary>
                   <Input
                     type="text"
+                    dir="ltr"
                     data-testid="donor-qr-input"
                     value={qrToken}
                     onChange={(e) => {

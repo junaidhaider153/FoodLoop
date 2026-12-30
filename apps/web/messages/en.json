@@ -1,6 +1,31 @@
 {
   "app": {
     "name": "FoodLoop",
-    "tagline": "Concurrency-safe food waste rescue & donation coordination"
+    "tagline": "Concurrency-safe food waste rescue & donation coordination",
+    "pilotBadge": "FoodLoop · Punjab Pilot"
+  },
+  "nav": {
+    "help": "Help",
+    "checking": "Checking...",
+    "login": "Login",
+    "register": "Register",
+    "logout": "Logout",
+    "onboarding": "Onboarding",
+    "donorListings": "Donor Listings",
+    "donorRequests": "Donor Requests",
+    "discover": "Discover",
+    "ngoReservations": "NGO Reservations",
+    "notifications": "Notifications",
+    "exports": "Reports & Impact",
+    "adminQueue": "Admin Queue",
+    "adminDisputes": "Admin Disputes",
+    "switchToUrdu": "اردو",
+    "switchToEnglish": "EN"
+  },
+  "footer": {
+    "help": "Rescue Guide & Help",
+    "privacy": "Privacy Notice (PECA)",
+    "terms": "Operational Terms",
+    "security": "Security Contact"
   }
 }
