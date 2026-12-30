@@ -1,1 +1,147 @@
 @import "tailwindcss";
+
+:root {
+  --ink: #2b3022;
+  --cream: #fff4ec;
+  --peach: #f6e6d9;
+  --sage: #dce8c6;
+  --forest: #2f5d3a;
+  --orange: #ff7a3d;
+  --gold: #ffc93c;
+  --avail: #4c8c3a;
+  --res: #2f7f86;
+  --urgent: #c4452d;
+  --soon: #e39a1f;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
+  --color-peach: var(--peach);
+  --color-sage: var(--sage);
+  --color-forest: var(--forest);
+  --color-orange: var(--orange);
+  --color-gold: var(--gold);
+  --color-avail: var(--avail);
+  --color-res: var(--res);
+  --color-urgent: var(--urgent);
+  --color-soon: var(--soon);
+  --font-display: var(--font-anton), Impact, sans-serif;
+  --font-sans: var(--font-bricolage), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-bricolage), system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+.font-display-heading {
+  font-family: var(--font-anton), Impact, sans-serif;
+  font-weight: 400;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Tactile neo-brutalist hard offset shadows */
+.shadow-brutal-sm {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.shadow-brutal {
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.shadow-brutal-lg {
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.shadow-brutal-xl {
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+/* Tactile button press-down physics */
+.brutal-press {
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.brutal-press:hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.brutal-press:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.brutal-press-sm {
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.brutal-press-sm:hover:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+}
+.brutal-press-sm:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+@keyframes fl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fl-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fl-pulse-urgent {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fl-pop {
+  from {
+    transform: scale(1.6) rotate(-5deg);
+    opacity: 0;
+  }
+}
+
+.animate-fl-spin {
+  animation: fl-spin 6s linear infinite;
+}
+
+.animate-fl-marquee {
+  animation: fl-marquee 28s linear infinite;
+}
+
+.animate-fl-urgent {
+  animation: fl-pulse-urgent 1s ease-in-out infinite;
+}
+
+.animate-fl-pop {
+  animation: fl-pop 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

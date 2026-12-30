@@ -3,6 +3,17 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  ErrorBanner,
+  FieldLabel,
+  Input,
+  LoadingState,
+  NoticeBanner,
+} from "@/components/ui";
 import { apiClient, ApiError } from "@/lib/api-client";
 
 function ResetPasswordForm() {
@@ -28,48 +39,75 @@ function ResetPasswordForm() {
   };
 
   return (
-    <main className="mx-auto max-w-sm space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Reset Password</h1>
-      {error && <p role="alert" className="border p-2 text-sm">{error}</p>}
-      {done ? (
-        <p role="status" className="border p-2 text-sm">
-          Password updated and all prior sessions revoked. <Link href="/login" className="underline">Sign in</Link>.
+    <main className="mx-auto max-w-md px-4 py-8 sm:py-12">
+      <Card tone="cream" className="space-y-5">
+        <div className="space-y-2">
+          <Badge tone="ink">Single-Use Link</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Reset password</h1>
+          <p className="text-sm font-semibold text-ink/80">
+            Setting a new password automatically revokes all previous refresh sessions.
+          </p>
+        </div>
+
+        {error && <ErrorBanner message={error} />}
+
+        {done ? (
+          <div className="space-y-4">
+            <NoticeBanner data-testid="reset-success">
+              Password updated and all prior sessions revoked.
+            </NoticeBanner>
+            <ButtonLink href="/login" variant="gold" className="w-full">
+              Sign in with new password
+            </ButtonLink>
+          </div>
+        ) : (
+          <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
+            <FieldLabel label="Reset Token">
+              <Input
+                type="text"
+                required
+                data-testid="reset-token"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </FieldLabel>
+            <FieldLabel label="New Password" hint="Minimum 10 characters">
+              <Input
+                type="password"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                data-testid="reset-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </FieldLabel>
+            <Button
+              type="submit"
+              variant="forest"
+              size="lg"
+              disabled={busy}
+              data-testid="reset-submit"
+              className="w-full"
+            >
+              {busy ? "Resetting..." : "Set new password"}
+            </Button>
+          </form>
+        )}
+
+        <p className="border-t-2 border-ink/15 pt-4 text-xs font-bold">
+          <Link href="/login" className="underline hover:text-forest">
+            Back to sign in
+          </Link>
         </p>
-      ) : (
-        <form onSubmit={(e) => void onSubmit(e)} className="space-y-3 text-sm">
-          <label className="block">
-            <span>Reset Token</span>
-            <input
-              type="text"
-              required
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              className="mt-1 w-full border p-2"
-            />
-          </label>
-          <label className="block">
-            <span>New Password (min 10 chars)</span>
-            <input
-              type="password"
-              required
-              minLength={10}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="mt-1 w-full border p-2"
-            />
-          </label>
-          <button type="submit" disabled={busy} className="w-full border p-2">
-            {busy ? "Resetting..." : "Set new password"}
-          </button>
-        </form>
-      )}
+      </Card>
     </main>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<main className="p-4 text-sm">Loading...</main>}>
+    <Suspense fallback={<LoadingState label="Loading password reset..." cards={1} />}>
       <ResetPasswordForm />
     </Suspense>
   );

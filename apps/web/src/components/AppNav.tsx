@@ -1,59 +1,156 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Button, ButtonLink, FoodLoopLogo } from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 
+function NavPill({
+  href,
+  label,
+  testId,
+  active,
+}: {
+  href: string;
+  label: string;
+  testId: string;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      data-testid={testId}
+      className={[
+        "inline-flex items-center rounded-full border-2 border-ink px-3 py-1 text-xs font-extrabold transition-transform whitespace-nowrap",
+        active
+          ? "bg-forest text-cream shadow-brutal-sm"
+          : "bg-cream text-ink hover:bg-peach",
+      ].join(" ")}
+    >
+      {label}
+    </Link>
+  );
+}
+
 /**
- * Barebones semantic navigation shell so every Phase 1–2 workflow is reachable
- * without imposing visual styling before final design integration.
+ * Tactile neo-brutalist top bar with all `nav-*` links directly visible & clickable
+ * at 360px mobile width (no hidden menu drawer blocking automated/keyboard navigation).
  */
 export function AppNav() {
   const { user, loading, logout } = useAuth();
+  const pathname = usePathname() ?? "/";
+  const isAdmin = user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN";
 
   return (
-    <header className="border-b p-3">
-      <nav className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 text-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link href="/" data-testid="nav-home">FoodLoop</Link>
-          {user && <Link href="/onboarding" data-testid="nav-onboarding">Onboarding</Link>}
-          {user && <Link href="/donor/listings" data-testid="nav-donor-listings">Donor Listings</Link>}
-          {user && <Link href="/donor/requests" data-testid="nav-donor-requests">Donor Requests</Link>}
-          {user && <Link href="/ngo/discover" data-testid="nav-ngo-discover">Discover</Link>}
-          {user && <Link href="/ngo/reservations" data-testid="nav-ngo-reservations">NGO Reservations</Link>}
-          {user && <Link href="/notifications" data-testid="nav-notifications">Notifications</Link>}
-          {user && <Link href="/exports" data-testid="nav-exports">Reports &amp; Impact</Link>}
-          {(user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN") && (
-            <>
-              <Link href="/admin/organizations" data-testid="nav-admin-queue">Admin Queue</Link>
-              <Link href="/admin/disputes" data-testid="nav-admin-disputes">Admin Disputes</Link>
-            </>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          {loading ? (
-            <span>Loading...</span>
-          ) : user ? (
-            <>
-              <span data-testid="nav-user">
-                {user.fullName} ({user.systemRole})
+    <header className="border-b-[3px] border-ink bg-cream">
+      <div className="mx-auto max-w-6xl space-y-2.5 px-3 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link href="/" data-testid="nav-home" className="no-underline">
+            <FoodLoopLogo size="md" />
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <NavPill href="/help" label="Help" testId="nav-help" active={pathname === "/help"} />
+            {loading ? (
+              <span className="rounded-full border-2 border-ink bg-peach px-3 py-1 text-xs font-bold">
+                Checking session...
               </span>
-              <button
-                type="button"
-                data-testid="nav-logout"
-                onClick={() => void logout()}
-                className="underline"
-              >
-                Logout
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/login" data-testid="nav-login">Login</Link>
-              <Link href="/register" data-testid="nav-register">Register</Link>
-            </>
-          )}
+            ) : user ? (
+              <>
+                <span
+                  data-testid="nav-user"
+                  className="max-w-[165px] truncate rounded-full border-2 border-ink bg-sage px-3 py-1 text-xs font-extrabold text-ink sm:max-w-none"
+                >
+                  {user.fullName}
+                </span>
+                <Button
+                  variant="cream"
+                  size="sm"
+                  data-testid="nav-logout"
+                  onClick={() => void logout()}
+                >
+                  Logout
+                </Button>
+              </>
+            ) : (
+              <>
+                <ButtonLink href="/login" variant="gold" size="sm" data-testid="nav-login">
+                  Login
+                </ButtonLink>
+                <ButtonLink href="/register" variant="forest" size="sm" data-testid="nav-register">
+                  Register
+                </ButtonLink>
+              </>
+            )}
+          </div>
         </div>
-      </nav>
+
+        {user && (
+          <nav
+            aria-label="Primary navigation"
+            className="flex flex-wrap items-center gap-1.5 border-t-2 border-ink/15 pt-2"
+          >
+            <NavPill
+              href="/onboarding"
+              label="Onboarding"
+              testId="nav-onboarding"
+              active={pathname.startsWith("/onboarding")}
+            />
+            <NavPill
+              href="/donor/listings"
+              label="Donor Listings"
+              testId="nav-donor-listings"
+              active={pathname.startsWith("/donor/listings")}
+            />
+            <NavPill
+              href="/donor/requests"
+              label="Donor Requests"
+              testId="nav-donor-requests"
+              active={pathname.startsWith("/donor/requests") || pathname.startsWith("/donor/handover")}
+            />
+            <NavPill
+              href="/ngo/discover"
+              label="Discover"
+              testId="nav-ngo-discover"
+              active={pathname.startsWith("/ngo/discover")}
+            />
+            <NavPill
+              href="/ngo/reservations"
+              label="NGO Reservations"
+              testId="nav-ngo-reservations"
+              active={pathname.startsWith("/ngo/reservations")}
+            />
+            <NavPill
+              href="/notifications"
+              label="Notifications"
+              testId="nav-notifications"
+              active={pathname.startsWith("/notifications")}
+            />
+            <NavPill
+              href="/exports"
+              label="Reports & Impact"
+              testId="nav-exports"
+              active={pathname.startsWith("/exports")}
+            />
+            {isAdmin && (
+              <>
+                <NavPill
+                  href="/admin/organizations"
+                  label="Admin Queue"
+                  testId="nav-admin-queue"
+                  active={pathname.startsWith("/admin/organizations")}
+                />
+                <NavPill
+                  href="/admin/disputes"
+                  label="Admin Disputes"
+                  testId="nav-admin-disputes"
+                  active={pathname.startsWith("/admin/disputes")}
+                />
+              </>
+            )}
+          </nav>
+        )}
+      </div>
     </header>
   );
 }

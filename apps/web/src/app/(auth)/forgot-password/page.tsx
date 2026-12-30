@@ -2,6 +2,15 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBanner,
+  FieldLabel,
+  Input,
+  NoticeBanner,
+} from "@/components/ui";
 import { apiClient, ApiError } from "@/lib/api-client";
 
 export default function ForgotPasswordPage() {
@@ -25,33 +34,54 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="mx-auto max-w-sm space-y-4 p-4">
-      <h1 className="text-xl font-semibold">Forgot Password</h1>
-      {error && <p role="alert" className="border p-2 text-sm">{error}</p>}
-      {done ? (
-        <p role="status" className="border p-2 text-sm">
-          If an account exists for that email, a single-use password reset link has been sent.
+    <main className="mx-auto max-w-md px-4 py-8 sm:py-12">
+      <Card tone="peach" className="space-y-5">
+        <div className="space-y-2">
+          <Badge tone="ink">Account Recovery</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Forgot password</h1>
+          <p className="text-sm font-semibold text-ink/80">
+            We&apos;ll send a single-use password reset link if your email is registered.
+          </p>
+        </div>
+
+        {error && <ErrorBanner message={error} />}
+
+        {done ? (
+          <NoticeBanner data-testid="forgot-sent">
+            If an account exists for that email, a single-use password reset link has been sent.
+          </NoticeBanner>
+        ) : (
+          <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
+            <FieldLabel label="Email">
+              <Input
+                type="email"
+                required
+                autoComplete="email"
+                data-testid="forgot-email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@organization.pk"
+              />
+            </FieldLabel>
+            <Button
+              type="submit"
+              variant="gold"
+              size="lg"
+              disabled={busy}
+              data-testid="forgot-submit"
+              className="w-full"
+            >
+              {busy ? "Sending..." : "Send reset link"}
+            </Button>
+          </form>
+        )}
+
+        <p className="border-t-2 border-ink/15 pt-4 text-xs font-bold">
+          <Link href="/login" className="underline hover:text-forest">
+            Back to sign in
+          </Link>
         </p>
-      ) : (
-        <form onSubmit={(e) => void onSubmit(e)} className="space-y-3 text-sm">
-          <label className="block">
-            <span>Email</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full border p-2"
-            />
-          </label>
-          <button type="submit" disabled={busy} className="w-full border p-2">
-            {busy ? "Sending..." : "Send reset link"}
-          </button>
-        </form>
-      )}
-      <p className="text-xs">
-        <Link href="/login" className="underline">Back to login</Link>
-      </p>
+      </Card>
     </main>
   );
 }
