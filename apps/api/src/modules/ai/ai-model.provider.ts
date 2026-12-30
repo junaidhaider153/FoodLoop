@@ -2,6 +2,8 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import { AiConfigService } from "./ai-config.service.js";
 
+export type { LanguageModel };
+
 export const AI_MODEL_RESOLVER = Symbol("AI_MODEL_RESOLVER");
 
 export interface AiModelResolver {

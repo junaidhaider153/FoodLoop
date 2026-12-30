@@ -1,7 +1,10 @@
 import type {
+  AiFeatureStatus,
   DocumentType,
   DonationStatus,
   ErrorCode,
+  ExpiryRiskTriageResponse,
+  ExtractedListingDraftResponse,
   FoodCategoryId,
   OrganizationType,
   OrgMemberRole,
@@ -591,6 +594,17 @@ export const apiClient = {
     return apiFetch(`/organizations/${organizationId}`, { method: "PATCH", body });
   },
 
+  updateOrganizationSettings(
+    organizationId: string,
+    body: {
+      aiAssistantOptIn?: boolean;
+      autoAcceptVerifiedNgos?: boolean;
+      whatsappWebhookUrl?: string | null;
+    }
+  ): Promise<OrganizationDetailDto> {
+    return apiFetch(`/organizations/${organizationId}/settings`, { method: "PATCH", body });
+  },
+
   uploadVerificationDocument(
     organizationId: string,
     input: { file: File; docType: DocumentType; issueDate?: string; expiresAt?: string }
@@ -931,5 +945,21 @@ export const apiClient = {
       csvText: await res.text(),
       filename: `foodloop-pfa-schedule-${params.from}-to-${params.to}.csv`,
     };
+  },
+
+  // --- Phase 4 Opt-In AI Assistant (T4.1–T4.3) ---
+  getAiStatus(): Promise<AiFeatureStatus> {
+    return apiFetch("/ai/status");
+  },
+
+  extractListingDraft(body: {
+    rawText: string;
+    localeHint?: "auto" | "en" | "ur" | "roman-ur";
+  }): Promise<ExtractedListingDraftResponse> {
+    return apiFetch("/ai/extract-listing-draft", { method: "POST", body });
+  },
+
+  getListingExpiryTriage(donationId: string): Promise<ExpiryRiskTriageResponse> {
+    return apiFetch(`/ai/listings/${donationId}/triage`);
   },
 };

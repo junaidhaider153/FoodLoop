@@ -1,20 +1,30 @@
-import { Controller, Get, Inject, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { AiFeatureStatusSchema, type AiFeatureStatus } from "@foodloop/contracts";
+import {
+  AiFeatureStatusSchema,
+  ExtractListingDraftBodySchema,
+  type AiFeatureStatus,
+  type ExtractListingDraftBody,
+  type ExtractedListingDraftResponse,
+} from "@foodloop/contracts";
 import type pg from "pg";
+import { ZodValidationPipe } from "../../common/zod-validation.pipe.js";
 import { DATABASE_POOL } from "../../database/database.module.js";
 import type { AuthenticatedUser } from "../auth/auth-provider.interface.js";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard.js";
+import { RateLimit, RateLimitGuard } from "../auth/rate-limit.guard.js";
 import { AiConfigService } from "./ai-config.service.js";
+import { DraftExtractorService } from "./draft-extractor.service.js";
 
 @ApiTags("ai")
 @ApiBearerAuth()
 @Controller("ai")
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RateLimitGuard)
 export class AiController {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: pg.Pool,
-    private readonly aiConfig: AiConfigService
+    private readonly aiConfig: AiConfigService,
+    private readonly draftExtractor: DraftExtractorService
   ) {}
 
   @Get("status")
@@ -61,5 +71,19 @@ export class AiController {
         fallbackOnLlmError: "deterministic_form",
       },
     });
+  }
+
+  @Post("extract-listing-draft")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ bucket: "ai_extract_draft", keyType: "user", limit: 15, windowSeconds: 60 })
+  @ApiOperation({
+    summary:
+      "Opt-in Urdu / Roman Urdu / English listing draft extractor (unsaved draft JSON only; mandatory human review)",
+  })
+  extractListingDraft(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(ExtractListingDraftBodySchema)) body: ExtractListingDraftBody
+  ): Promise<ExtractedListingDraftResponse> {
+    return this.draftExtractor.extractDraft(user, body);
   }
 }

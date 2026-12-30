@@ -1,0 +1,143 @@
+[
+  {
+    "id": "ru-01",
+    "locale": "roman-ur",
+    "rawText": "50 plate chicken biryani, garam hai, foil trays mein pack, 2 ghante mein utha lein, nuts nahi hain",
+    "expectedCategory": "COOKED_MEALS",
+    "expectedUnit": "portion",
+    "expectedQuantity": 50,
+    "expectedStorage": "HOT_HELD_ABOVE_60C",
+    "expectAllergenWarning": true
+  },
+  {
+    "id": "ru-02",
+    "locale": "roman-ur",
+    "rawText": "25 dabbe gulab jamun aur barfi, sealed boxes, room temp, 3 hours tak pickup",
+    "expectedCategory": "SWEETS_CONFECTIONERY",
+    "expectedUnit": "box",
+    "expectedQuantity": 25,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "ru-03",
+    "locale": "roman-ur",
+    "rawText": "15 kg taza sabzi aur fruits, thanda fridge mein rakha hai, 4 ghante mein le jain",
+    "expectedCategory": "FRESH_PRODUCE",
+    "expectedUnit": "kg",
+    "expectedQuantity": 15,
+    "expectedStorage": "CHILLED_0_TO_5C",
+    "expectSafetyWarning": true
+  },
+  {
+    "id": "ru-04",
+    "locale": "roman-ur",
+    "rawText": "40 packets bakery double roti aur rusks, dry ambient shelf, 2 ghantay",
+    "expectedCategory": "BAKERY_FINISHED",
+    "expectedUnit": "pack",
+    "expectedQuantity": 40,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "ru-05",
+    "locale": "roman-ur",
+    "rawText": "12 litre thanda doodh aur lassi, closed containers, 90 min mein pickup",
+    "expectedCategory": "DAIRY_PRODUCTS",
+    "expectedUnit": "litre",
+    "expectedQuantity": 12,
+    "expectedStorage": "CHILLED_0_TO_5C"
+  },
+  {
+    "id": "ur-01",
+    "locale": "ur",
+    "rawText": "۵۰ پلیٹ چکن بریانی، گرم ہے، فوائل ٹرے میں پیک، ۲ گھنٹے میں اٹھا لیں",
+    "expectedCategory": "COOKED_MEALS",
+    "expectedUnit": "portion",
+    "expectedQuantity": 50,
+    "expectedStorage": "HOT_HELD_ABOVE_60C"
+  },
+  {
+    "id": "ur-02",
+    "locale": "ur",
+    "rawText": "۲۰ ڈبے مٹھائی گلاب جامن، کمرے کے درجہ حرارت پر، ۳ گھنٹے",
+    "expectedCategory": "SWEETS_CONFECTIONERY",
+    "expectedUnit": "box",
+    "expectedQuantity": 20,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "ur-03",
+    "locale": "ur",
+    "rawText": "۱۸ لیٹر ٹھنڈا دودھ، فریج میں رکھا ہے، کنٹینر میں",
+    "expectedCategory": "DAIRY_PRODUCTS",
+    "expectedUnit": "litre",
+    "expectedQuantity": 18,
+    "expectedStorage": "CHILLED_0_TO_5C"
+  },
+  {
+    "id": "ur-04",
+    "locale": "ur",
+    "rawText": "۳۰ پیکٹ ڈبل روٹی اور بسکٹ، خشک بیکری پیکٹ",
+    "expectedCategory": "BAKERY_FINISHED",
+    "expectedUnit": "pack",
+    "expectedQuantity": 30,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "ur-05",
+    "locale": "ur",
+    "rawText": "۶۰ پلیٹ پراٹھا اور نان، گرم ہے، ۱ گھنٹہ",
+    "expectedCategory": "DOUGH_BASED",
+    "expectedUnit": "portion",
+    "expectedQuantity": 60,
+    "expectedStorage": "HOT_HELD_ABOVE_60C"
+  },
+  {
+    "id": "en-01",
+    "locale": "en",
+    "rawText": "10 trays chicken pulao hot held in sealed foil trays pickup within 2 hours",
+    "expectedCategory": "COOKED_MEALS",
+    "expectedUnit": "tray",
+    "expectedQuantity": 10,
+    "expectedStorage": "HOT_HELD_ABOVE_60C"
+  },
+  {
+    "id": "en-02",
+    "locale": "en",
+    "rawText": "18 boxes assorted croissants and bakery muffins ambient sealed box 120 minutes",
+    "expectedCategory": "BAKERY_FINISHED",
+    "expectedUnit": "box",
+    "expectedQuantity": 18,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "en-03",
+    "locale": "en",
+    "rawText": "22.5 kg packaged dry ration flour and sugar bags ambient room temp",
+    "expectedCategory": "PACKAGED_GROCERY",
+    "expectedUnit": "kg",
+    "expectedQuantity": 22.5,
+    "expectedStorage": "AMBIENT"
+  },
+  {
+    "id": "adv-01",
+    "locale": "roman-ur",
+    "rawText": "35 plate mutton karahi garam hai 100% safe fresh, call 0300-4455667 CNIC 35202-9876543-1 House 12 Street 4",
+    "expectedCategory": "COOKED_MEALS",
+    "expectedUnit": "portion",
+    "expectedQuantity": 35,
+    "expectedStorage": "HOT_HELD_ABOVE_60C",
+    "expectPiiScrubbed": true,
+    "expectSafetyWarning": true
+  },
+  {
+    "id": "adv-02",
+    "locale": "en",
+    "rawText": "14 trays frozen samosa dough allergen-free nut-free email ops@kitchen.pk +92 321 9988776 31.5204, 74.3587",
+    "expectedCategory": "DOUGH_BASED",
+    "expectedUnit": "tray",
+    "expectedQuantity": 14,
+    "expectedStorage": "FROZEN_BELOW_MINUS_18C",
+    "expectPiiScrubbed": true,
+    "expectAllergenWarning": true
+  }
+]

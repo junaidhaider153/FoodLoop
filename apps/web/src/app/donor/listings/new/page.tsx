@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { FoodCategoryId, QuantityUnit, StorageCondition } from "@foodloop/contracts";
 import {
   AuthRequiredState,
@@ -17,8 +17,10 @@ import {
   PageBanner,
   Reveal,
   Select,
+  Textarea,
   useToast,
 } from "@/components/ui";
+import { useAiDraft } from "@/hooks/use-ai-draft";
 import { useAuth } from "@/hooks/use-auth";
 import { useDonorListings } from "@/hooks/use-donor-listings";
 
@@ -26,6 +28,8 @@ export default function NewDonorListingPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const dl = useDonorListings();
+  const aiDraft = useAiDraft();
+  const [quickFillOpen, setQuickFillOpen] = useState(false);
   const { showToast } = useToast();
 
   if (authLoading || dl.loading) return <LoadingState label="Preparing listing form..." cards={2} />;
@@ -80,6 +84,99 @@ export default function NewDonorListingPage() {
       <div className="mx-auto max-w-2xl space-y-5 px-4 py-8">
         {dl.error && <ErrorBanner message={dl.error} />}
         {dl.notice && <NoticeBanner>{dl.notice}</NoticeBanner>}
+
+        {aiDraft.status?.effectiveEnabled && (
+          <Card tone="sage" className="shadow-brutal-md">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="gold">Opt-In Beta</Badge>
+                  <Badge tone="cream">Draft Only · Human Review Required</Badge>
+                </div>
+                <h2 className="mt-1 font-display text-2xl uppercase tracking-tight">
+                  Quick Fill (Urdu / Roman Urdu / English)
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="cream"
+                size="sm"
+                data-testid="ai-quickfill-toggle"
+                onClick={() => setQuickFillOpen((v) => !v)}
+              >
+                {quickFillOpen ? "Hide" : "Open Quick Fill"}
+              </Button>
+            </div>
+
+            {quickFillOpen && (
+              <div className="mt-4 space-y-3 border-t-2 border-ink pt-4">
+                <FieldLabel
+                  label="Paste or dictate kitchen surplus note"
+                  hint="Phone numbers, CNICs, and addresses are automatically scrubbed before processing."
+                >
+                  <Textarea
+                    rows={3}
+                    data-testid="ai-quickfill-input"
+                    value={aiDraft.rawText}
+                    onChange={(e) => aiDraft.setRawText(e.target.value)}
+                    placeholder="e.g. 50 plate chicken biryani, garam hai, foil trays mein, 2 ghante mein utha lein"
+                  />
+                </FieldLabel>
+
+                {aiDraft.error && <ErrorBanner message={aiDraft.error} />}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="gold"
+                    size="sm"
+                    disabled={aiDraft.busy}
+                    data-testid="ai-quickfill-submit"
+                    onClick={async () => {
+                      const extracted = await aiDraft.extract();
+                      if (extracted) {
+                        dl.applyExtractedDraft(extracted);
+                        showToast("Draft extracted — review highlighted fields before publishing");
+                      }
+                    }}
+                  >
+                    {aiDraft.busy ? "Extracting..." : "Extract Draft Fields"}
+                  </Button>
+                  <span className="text-xs font-bold text-ink/75">
+                    Never auto-publishes or certifies food safety.
+                  </span>
+                </div>
+
+                {aiDraft.result && (
+                  <div
+                    data-testid="ai-review-banner"
+                    className="space-y-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-xs font-bold"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="gold">
+                        Source: {aiDraft.result.source === "llm" ? "AI Draft" : "Deterministic Parser"}
+                      </Badge>
+                      <Badge tone="peach">Human review required</Badge>
+                    </div>
+                    {aiDraft.result.uncertainFields.length > 0 && (
+                      <p>
+                        Verify before publish:{" "}
+                        <span className="font-extrabold">
+                          {aiDraft.result.uncertainFields.join(", ")}
+                        </span>
+                      </p>
+                    )}
+                    {aiDraft.result.warnings.map((w, idx) => (
+                      <p key={idx} className="text-urgent">
+                        {w}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
 
         <Reveal>
           <Card tone="cream" className="shadow-brutal-xl">

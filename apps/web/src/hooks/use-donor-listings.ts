@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   evaluatePfaShelfLife,
+  type ExtractedListingDraftResponse,
   type FoodCategoryId,
   type QuantityUnit,
   type StorageCondition,
@@ -144,6 +145,44 @@ export function useDonorListings() {
     setNotice("Prefilled form from your most recent listing. Confirm times & safety attestation.");
   }, [listings]);
 
+  const applyExtractedDraft = useCallback((extracted: ExtractedListingDraftResponse) => {
+    const { draft } = extracted;
+    setForm((prev) => {
+      let nextDeadline = prev.collectionDeadlineLocal;
+      let nextExpiry = prev.foodExpiryAtLocal;
+      if (draft.suggestedDeadlineMinutes !== null) {
+        const now = Date.now();
+        nextDeadline = toDatetimeLocalValue(
+          new Date(now + draft.suggestedDeadlineMinutes * 60_000)
+        );
+        // Suggest a conservative food expiry buffer after deadline; donor MUST still verify
+        nextExpiry = toDatetimeLocalValue(
+          new Date(now + Math.max(draft.suggestedDeadlineMinutes + 120, draft.suggestedDeadlineMinutes * 1.4) * 60_000)
+        );
+      }
+      return {
+        ...prev,
+        categoryId: draft.categoryId ?? prev.categoryId,
+        title: draft.title ?? prev.title,
+        description: draft.description ?? prev.description,
+        totalQuantity:
+          draft.totalQuantity !== null ? String(draft.totalQuantity) : prev.totalQuantity,
+        quantityUnit: draft.quantityUnit ?? prev.quantityUnit,
+        storageCondition: draft.storageCondition ?? prev.storageCondition,
+        packagingCondition: draft.packagingCondition ?? prev.packagingCondition,
+        ingredientsSummary: draft.ingredientsSummary ?? prev.ingredientsSummary,
+        allergensCsv: draft.allergens.length > 0 ? draft.allergens.join(", ") : prev.allergensCsv,
+        collectionDeadlineLocal: nextDeadline,
+        foodExpiryAtLocal: nextExpiry,
+        // NEVER auto-attest food safety (ADR-012)
+        donorSafetyAttested: false,
+      };
+    });
+    setNotice(
+      "Draft prefilled for review. Verify every highlighted field, allergens, expiry times, and manually attest food safety."
+    );
+  }, []);
+
   const submitListing = useCallback(
     async (publishImmediately: boolean): Promise<DonationDto | null> => {
       if (!pickupLocationId) {
@@ -249,6 +288,7 @@ export function useDonorListings() {
     notice,
     updateField,
     repeatLastListing,
+    applyExtractedDraft,
     submitListing,
     publishDraft,
     withdrawListing,
