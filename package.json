@@ -20,6 +20,7 @@
     "test:integration": "pnpm run build:contracts && node scripts/run_db_tests.mjs integration",
     "test:concurrency": "pnpm run build:contracts && node scripts/run_db_tests.mjs concurrency",
     "test:e2e": "node scripts/run_e2e.mjs",
+    "test:load": "node scripts/run_load_spike.mjs",
     "gate": "node scripts/check_consistency.mjs && pnpm run lint && pnpm run typecheck && pnpm run test:unit",
     "db:init": "node scripts/init_db.mjs",
     "db:generate": "drizzle-kit generate",
