@@ -20,6 +20,7 @@ export {
   NoticeBanner,
   SkeletonCard,
 } from "./FeedbackStates";
+export { FoodLoopChatbot } from "./FoodLoopChatbot";
 export { FoodLoopLogo } from "./FoodLoopLogo";
 export { FieldLabel, Input, Select, Textarea } from "./FormControls";
 export {

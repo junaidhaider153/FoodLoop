@@ -761,5 +761,16 @@
       "resolveCancelled": "Resolve as CANCELLED (Release Stock)",
       "toastCancelled": "Dispute resolved as CANCELLED & stock released"
     }
+  },
+  "chatbot": {
+    "toggleLabel": "LoopBot",
+    "openAria": "Open LoopBot assistant",
+    "closeAria": "Close LoopBot assistant",
+    "title": "LoopBot Guide",
+    "subtitle": "Read-only · English / اردو / Roman Urdu",
+    "welcome": "Hi! I'm LoopBot, your zero-key FoodLoop guide. Ask how listing, discovery, PFA 15% checks, or QR + 6-digit PIN pickups work.",
+    "inputPlaceholder": "Ask in English, Urdu, or Roman Urdu...",
+    "send": "Send",
+    "safetyNote": "Read-only guide · Never certifies food safety or mutates bookings."
   }
 }

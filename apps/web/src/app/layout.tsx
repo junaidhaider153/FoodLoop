@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppNav } from "@/components/AppNav";
-import { PageTransition, ToastProvider } from "@/components/ui";
+import { FoodLoopChatbot, PageTransition, ToastProvider } from "@/components/ui";
 import { AuthProvider } from "@/hooks/use-auth";
 import "./globals.css";
 
@@ -89,6 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   </div>
                 </div>
               </footer>
+              <FoodLoopChatbot />
             </ToastProvider>
           </AuthProvider>
         </NextIntlClientProvider>
