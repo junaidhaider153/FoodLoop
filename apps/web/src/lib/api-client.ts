@@ -298,6 +298,50 @@ export interface OpenDisputeResponseDto {
   reason: string;
 }
 
+export interface AdminDisputeEventDto {
+  id: string;
+  actorId: string | null;
+  eventType: string;
+  fromStatus: string | null;
+  toStatus: string;
+  observedQuantity: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface AdminDisputeItemDto {
+  id: string;
+  donationId: string;
+  donationTitle: string;
+  donorOrganizationId: string;
+  donorDisplayName: string;
+  recipientOrganizationId: string;
+  recipientDisplayName: string;
+  requestedQuantity: string;
+  donorReportedQuantity: string | null;
+  collectedQuantity: string;
+  quantityUnit: QuantityUnit;
+  status: ReservationStatus;
+  allocationReleased: boolean;
+  donorConfirmedHandoverAt: string | null;
+  recipientConfirmedReceiptAt: string | null;
+  decisionReason: string | null;
+  collectionDeadline: string;
+  createdAt: string;
+  updatedAt: string;
+  events: AdminDisputeEventDto[];
+}
+
+export interface ResolveDisputeResponseDto {
+  id: string;
+  status: ReservationStatus;
+  collectedQuantity: string;
+  uncollectedRemainder?: string;
+  uncollectedExpired?: boolean;
+  allocationReleased: boolean;
+  reason: string;
+}
+
 // Access token kept strictly in memory (TDD §7; never persisted to localStorage)
 let inMemoryAccessToken: string | null = null;
 let inflightRefresh: Promise<AuthResponse | null> | null = null;
@@ -779,6 +823,34 @@ export const apiClient = {
   ): Promise<OpenDisputeResponseDto> {
     return apiFetch(`/reservations/${reservationId}/disputes`, {
       method: "POST",
+      body,
+    });
+  },
+
+  // --- Admin Disputes (T3.3) ---
+  listAdminDisputes(params?: {
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<PaginatedResponse<AdminDisputeItemDto>> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.pageSize) qs.set("pageSize", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch(`/admin/disputes${suffix}`);
+  },
+
+  resolveAdminDispute(
+    reservationId: string,
+    body: {
+      outcome: "COMPLETED" | "CANCELLED";
+      finalQuantity?: number;
+      reason: string;
+    }
+  ): Promise<ResolveDisputeResponseDto> {
+    return apiFetch(`/admin/disputes/${reservationId}/resolve`, {
+      method: "PATCH",
       body,
     });
   },

@@ -22,7 +22,10 @@ export function AppNav() {
           {user && <Link href="/ngo/reservations" data-testid="nav-ngo-reservations">NGO Reservations</Link>}
           {user && <Link href="/notifications" data-testid="nav-notifications">Notifications</Link>}
           {(user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN") && (
-            <Link href="/admin/organizations" data-testid="nav-admin-queue">Admin Queue</Link>
+            <>
+              <Link href="/admin/organizations" data-testid="nav-admin-queue">Admin Queue</Link>
+              <Link href="/admin/disputes" data-testid="nav-admin-disputes">Admin Disputes</Link>
+            </>
           )}
         </div>
         <div className="flex items-center gap-3">
