@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
+import { AiModule } from "./modules/ai/ai.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { CollectionsModule } from "./modules/collections/collections.module.js";
@@ -32,6 +33,7 @@ import { VerificationModule } from "./modules/verification/verification.module.j
     ReservationsModule,
     CollectionsModule,
     ReportsModule,
+    AiModule,
   ],
   controllers: [HealthController],
 })

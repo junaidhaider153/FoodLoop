@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import {
   CreateOrganizationBodySchema,
   UpdateOrganizationBodySchema,
+  UpdateOrganizationSettingsBodySchema,
 } from "@foodloop/contracts";
 import type { z } from "zod";
 import type { CorrelatedRequest } from "../../common/api-exception.filter.js";
@@ -67,5 +68,17 @@ export class OrganizationsController {
     @Req() req: CorrelatedRequest
   ) {
     return this.organizationsService.update(user, id, body, req.correlationId);
+  }
+
+  @Patch(":id/settings")
+  @ApiOperation({ summary: "Update organization operational settings (AI opt-in, auto-accept, webhook)" })
+  updateSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body(new ZodValidationPipe(UpdateOrganizationSettingsBodySchema))
+    body: z.infer<typeof UpdateOrganizationSettingsBodySchema>,
+    @Req() req: CorrelatedRequest
+  ) {
+    return this.organizationsService.updateSettings(user, id, body, req.correlationId);
   }
 }

@@ -9,6 +9,7 @@ import type { z } from "zod";
 import type {
   CreateOrganizationBodySchema,
   UpdateOrganizationBodySchema,
+  UpdateOrganizationSettingsBodySchema,
 } from "@foodloop/contracts";
 import { AppException } from "../../common/app-exception.js";
 import { DATABASE_POOL } from "../../database/database.module.js";
@@ -57,6 +58,8 @@ export interface OrganizationDetailDto {
   verifiedAt: string | null;
   verificationExpiresAt: string | null;
   autoAcceptVerifiedNgos?: boolean;
+  aiAssistantOptIn?: boolean;
+  whatsappWebhookUrl?: string | null;
   suspensionReason?: string | null;
   latestRejectionReason?: string | null;
   primaryLocation: OrganizationLocationDto | null;
@@ -80,6 +83,8 @@ interface RawOrgRow {
   verified_at: Date | string | null;
   verification_expires_at: Date | string | null;
   auto_accept_verified_ngos: boolean;
+  ai_assistant_opt_in: boolean;
+  whatsapp_webhook_url: string | null;
   suspension_reason: string | null;
   created_at: Date | string;
   updated_at: Date | string;
@@ -242,6 +247,8 @@ export class OrganizationsService {
       verifiedAt: toIso(org.verified_at),
       verificationExpiresAt: toIso(org.verification_expires_at),
       autoAcceptVerifiedNgos: org.auto_accept_verified_ngos,
+      aiAssistantOptIn: org.ai_assistant_opt_in,
+      whatsappWebhookUrl: org.whatsapp_webhook_url,
       suspensionReason: org.suspension_reason,
       latestRejectionReason:
         org.verification_status === "REJECTED" ? (rejRes.rows[0]?.reason ?? null) : null,
@@ -544,6 +551,94 @@ export class OrganizationsService {
         afterSummary: {
           displayName: updatedOrg.display_name,
           verificationStatus: updatedOrg.verification_status,
+        },
+      });
+
+      await client.query("COMMIT");
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // ignore
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    return this.buildOrganizationDetail(updatedOrg, true);
+  }
+
+  async updateSettings(
+    user: AuthenticatedUser,
+    organizationId: string,
+    body: z.infer<typeof UpdateOrganizationSettingsBodySchema>,
+    correlationId?: string
+  ): Promise<OrganizationDetailDto> {
+    const isOrgAdmin = await this.isMemberOf(user.id, organizationId, "ORG_ADMIN");
+    if (!isOrgAdmin && !this.isAdmin(user)) {
+      throw new AppException(
+        403,
+        "FORBIDDEN",
+        "Only an organization admin may update organization settings."
+      );
+    }
+
+    const client = await this.pool.connect();
+    let updatedOrg: RawOrgRow;
+    try {
+      await client.query("BEGIN");
+      const orgRes = await client.query<RawOrgRow>(
+        `SELECT * FROM organizations WHERE id = $1 FOR UPDATE`,
+        [organizationId]
+      );
+      const existing = orgRes.rows[0];
+      if (!existing) {
+        throw new AppException(404, "NOT_FOUND", "Organization not found.");
+      }
+
+      const sets: string[] = [];
+      const values: unknown[] = [];
+      let idx = 1;
+
+      if (body.aiAssistantOptIn !== undefined) {
+        sets.push(`ai_assistant_opt_in = $${idx++}`);
+        values.push(body.aiAssistantOptIn);
+      }
+      if (body.autoAcceptVerifiedNgos !== undefined) {
+        sets.push(`auto_accept_verified_ngos = $${idx++}`);
+        values.push(body.autoAcceptVerifiedNgos);
+      }
+      if (body.whatsappWebhookUrl !== undefined) {
+        sets.push(`whatsapp_webhook_url = $${idx++}`);
+        values.push(body.whatsappWebhookUrl);
+      }
+
+      sets.push("updated_at = NOW()");
+      values.push(organizationId);
+
+      const updRes = await client.query<RawOrgRow>(
+        `UPDATE organizations SET ${sets.join(", ")} WHERE id = $${idx} RETURNING *`,
+        values
+      );
+      updatedOrg = updRes.rows[0]!;
+
+      await this.auditService.record(client, {
+        actorId: user.id,
+        organizationId,
+        action: "ORGANIZATION_SETTINGS_UPDATED",
+        entityType: "organization",
+        entityId: organizationId,
+        correlationId,
+        beforeSummary: {
+          aiAssistantOptIn: existing.ai_assistant_opt_in,
+          autoAcceptVerifiedNgos: existing.auto_accept_verified_ngos,
+          hasWhatsappWebhookUrl: Boolean(existing.whatsapp_webhook_url),
+        },
+        afterSummary: {
+          aiAssistantOptIn: updatedOrg.ai_assistant_opt_in,
+          autoAcceptVerifiedNgos: updatedOrg.auto_accept_verified_ngos,
+          hasWhatsappWebhookUrl: Boolean(updatedOrg.whatsapp_webhook_url),
         },
       });
 
