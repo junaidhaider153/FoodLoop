@@ -342,6 +342,32 @@ export interface ResolveDisputeResponseDto {
   reason: string;
 }
 
+export interface ImpactUnitTotalDto {
+  quantityUnit: QuantityUnit;
+  totalCollected: string;
+  completedReservationsCount: number;
+}
+
+export interface ImpactAnalyticsDto {
+  from: string | null;
+  to: string | null;
+  timezone: string;
+  completedReservationsCount: number;
+  totalsByUnit: ImpactUnitTotalDto[];
+  unitIntegrityNote: string;
+}
+
+export interface PfaSchedulePreviewDto {
+  from: string;
+  to: string;
+  timezone: string;
+  columns: string[];
+  columnsVerifiedAgainstGazette: boolean;
+  disclaimer: string;
+  rowCount: number;
+  rows: Record<string, string>[];
+}
+
 // Access token kept strictly in memory (TDD §7; never persisted to localStorage)
 let inMemoryAccessToken: string | null = null;
 let inflightRefresh: Promise<AuthResponse | null> | null = null;
@@ -853,5 +879,57 @@ export const apiClient = {
       method: "PATCH",
       body,
     });
+  },
+
+  // --- PFA Schedule I/II Exports & Completed-Only Impact Analytics (T3.4) ---
+  getImpactAnalytics(params?: {
+    from?: string;
+    to?: string;
+    organizationId?: string;
+  }): Promise<ImpactAnalyticsDto> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set("from", params.from);
+    if (params?.to) qs.set("to", params.to);
+    if (params?.organizationId) qs.set("organizationId", params.organizationId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiFetch(`/analytics/impact${suffix}`);
+  },
+
+  getPfaSchedulePreview(params: {
+    from: string;
+    to: string;
+    organizationId?: string;
+  }): Promise<PfaSchedulePreviewDto> {
+    const qs = new URLSearchParams({ format: "json", from: params.from, to: params.to });
+    if (params.organizationId) qs.set("organizationId", params.organizationId);
+    return apiFetch(`/reports/donations?${qs.toString()}`);
+  },
+
+  async fetchPfaScheduleCsv(params: {
+    from: string;
+    to: string;
+    organizationId?: string;
+  }): Promise<{ csvText: string; filename: string }> {
+    const qs = new URLSearchParams({ format: "csv", from: params.from, to: params.to });
+    if (params.organizationId) qs.set("organizationId", params.organizationId);
+    const doFetch = () =>
+      fetch(`/api/v1/reports/donations?${qs.toString()}`, {
+        method: "GET",
+        credentials: "include",
+        headers: inMemoryAccessToken ? { Authorization: `Bearer ${inMemoryAccessToken}` } : {},
+      });
+
+    let res = await doFetch();
+    if (res.status === 401) {
+      const refreshed = await attemptSilentRefresh();
+      if (refreshed) res = await doFetch();
+    }
+    if (!res.ok) {
+      throw await parseErrorResponse(res);
+    }
+    return {
+      csvText: await res.text(),
+      filename: `foodloop-pfa-schedule-${params.from}-to-${params.to}.csv`,
+    };
   },
 };

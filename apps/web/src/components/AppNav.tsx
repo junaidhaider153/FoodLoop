@@ -21,6 +21,7 @@ export function AppNav() {
           {user && <Link href="/ngo/discover" data-testid="nav-ngo-discover">Discover</Link>}
           {user && <Link href="/ngo/reservations" data-testid="nav-ngo-reservations">NGO Reservations</Link>}
           {user && <Link href="/notifications" data-testid="nav-notifications">Notifications</Link>}
+          {user && <Link href="/exports" data-testid="nav-exports">Reports &amp; Impact</Link>}
           {(user?.systemRole === "ADMIN" || user?.systemRole === "SUPER_ADMIN") && (
             <>
               <Link href="/admin/organizations" data-testid="nav-admin-queue">Admin Queue</Link>
