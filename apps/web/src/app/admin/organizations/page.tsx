@@ -5,13 +5,17 @@ import {
   Badge,
   Button,
   Card,
+  CountUp,
   EmptyState,
   ErrorBanner,
   FieldLabel,
   LoadingState,
   NoticeBanner,
+  PageBanner,
+  Reveal,
   Select,
   SkeletonCard,
+  Stamp,
   StatusChip,
   Textarea,
   useToast,
@@ -54,7 +58,7 @@ function QueueItemCard({
   };
 
   return (
-    <Card as="article" tone="cream" className="space-y-4">
+    <Card as="article" tone="cream" interactive className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Badge tone={item.type === "FOOD_DONOR" ? "orange" : "res"}>
@@ -62,7 +66,12 @@ function QueueItemCard({
           </Badge>
           <h2 className="mt-1 text-3xl text-ink">{item.displayName}</h2>
         </div>
-        <StatusChip status={item.verificationStatus} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusChip status={item.verificationStatus} />
+          {item.verificationStatus === "APPROVED" && (
+            <Stamp label="Approved" tone="avail" size="sm" />
+          )}
+        </div>
       </header>
 
       <dl className="grid grid-cols-1 gap-2 rounded-[16px] border-2 border-ink bg-peach p-3 text-xs sm:grid-cols-2">
@@ -109,11 +118,7 @@ function QueueItemCard({
                 <span>
                   {doc.docType} ({doc.detectedMimeType}, {doc.status})
                 </span>
-                <Button
-                  variant="cream"
-                  size="sm"
-                  onClick={() => void onOpenDoc(doc.id)}
-                >
+                <Button variant="cream" size="sm" onClick={() => void onOpenDoc(doc.id)}>
                   Open Audited Preview (&le;5m)
                 </Button>
               </li>
@@ -170,29 +175,17 @@ function QueueItemCard({
 
         <div className="flex flex-wrap gap-2">
           {item.verificationStatus === "UNDER_REVIEW" && (
-            <Button
-              variant="forest"
-              size="sm"
-              onClick={() => void handleDecision("APPROVED")}
-            >
+            <Button variant="forest" size="sm" onClick={() => void handleDecision("APPROVED")}>
               Approve
             </Button>
           )}
           {["UNDER_REVIEW", "PENDING_SUBMISSION"].includes(item.verificationStatus) && (
-            <Button
-              variant="orange"
-              size="sm"
-              onClick={() => void handleDecision("REJECTED")}
-            >
+            <Button variant="orange" size="sm" onClick={() => void handleDecision("REJECTED")}>
               Reject
             </Button>
           )}
           {item.verificationStatus !== "SUSPENDED" && (
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={() => void handleDecision("SUSPENDED")}
-            >
+            <Button variant="danger" size="sm" onClick={() => void handleDecision("SUSPENDED")}>
               Suspend
             </Button>
           )}
@@ -209,8 +202,8 @@ export default function AdminOrganizationsPage() {
   if (authLoading) return <LoadingState label="Loading admin queue..." cards={2} />;
   if (!user || (user.systemRole !== "ADMIN" && user.systemRole !== "SUPER_ADMIN")) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-10">
-        <Card tone="peach" className="space-y-2">
+      <main className="mx-auto max-w-2xl px-4 py-12">
+        <Card tone="peach" className="space-y-3 shadow-brutal-xl">
           <Badge tone="urgent">Restricted</Badge>
           <h1 className="text-4xl text-ink">Admin Verification Queue</h1>
           <p className="text-sm font-semibold text-ink/80">
@@ -222,61 +215,68 @@ export default function AdminOrganizationsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <Badge tone="ink">PFA · PCC · NACTA Review</Badge>
-          <h1 className="text-4xl text-ink sm:text-5xl">
-            Verification Queue ({queue.total})
-          </h1>
-        </div>
-        <div className="w-full sm:w-52">
-          <Select
-            aria-label="Filter by verification status"
-            value={queue.statusFilter}
-            onChange={(e) => queue.setStatusFilter(e.target.value)}
-            className="mt-0"
-          >
-            <option value="UNDER_REVIEW">Under Review</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="ALL">All</option>
-          </Select>
-        </div>
-      </header>
+    <main className="overflow-x-clip">
+      <PageBanner
+        tone="sage"
+        badge={<Badge tone="ink">PFA · PCC · NACTA Review</Badge>}
+        title={
+          <>
+            Verification Queue (<CountUp target={queue.total} />)
+          </>
+        }
+        subtitle="Every private document view and verification decision is recorded in the append-only audit log."
+        actions={
+          <div className="w-full sm:w-52">
+            <Select
+              aria-label="Filter by verification status"
+              value={queue.statusFilter}
+              onChange={(e) => queue.setStatusFilter(e.target.value)}
+              className="mt-0"
+            >
+              <option value="UNDER_REVIEW">Under Review</option>
+              <option value="APPROVED">Approved</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="SUSPENDED">Suspended</option>
+              <option value="ALL">All</option>
+            </Select>
+          </div>
+        }
+      />
 
-      {queue.disclaimer && (
-        <Card tone="gold" elevated={false} className="py-3 text-xs font-extrabold">
-          {queue.disclaimer}
-        </Card>
-      )}
-      {queue.error && <ErrorBanner message={queue.error} />}
-      {queue.notice && <NoticeBanner>{queue.notice}</NoticeBanner>}
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        {queue.disclaimer && (
+          <Card tone="gold" elevated={false} className="py-3 text-xs font-extrabold">
+            {queue.disclaimer}
+          </Card>
+        )}
+        {queue.error && <ErrorBanner message={queue.error} />}
+        {queue.notice && <NoticeBanner>{queue.notice}</NoticeBanner>}
 
-      {queue.loading ? (
-        <div className="space-y-4">
-          <SkeletonCard lines={4} />
-          <SkeletonCard lines={4} />
-        </div>
-      ) : queue.items.length === 0 ? (
-        <EmptyState
-          title="Queue clear"
-          description="No organizations match this verification status filter."
-        />
-      ) : (
-        <section className="space-y-5">
-          {queue.items.map((item) => (
-            <QueueItemCard
-              key={item.id}
-              item={item}
-              busy={queue.busyId === item.id}
-              onOpenDoc={queue.openDocument}
-              onDecide={queue.submitDecision}
-            />
-          ))}
-        </section>
-      )}
+        {queue.loading ? (
+          <div className="space-y-4">
+            <SkeletonCard tone="cream" lines={4} />
+            <SkeletonCard tone="peach" lines={4} />
+          </div>
+        ) : queue.items.length === 0 ? (
+          <EmptyState
+            title="Queue clear"
+            description="No organizations match this verification status filter."
+          />
+        ) : (
+          <section className="space-y-5">
+            {queue.items.map((item, idx) => (
+              <Reveal key={item.id} delayMs={Math.min(idx * 65, 260)}>
+                <QueueItemCard
+                  item={item}
+                  busy={queue.busyId === item.id}
+                  onOpenDoc={queue.openDocument}
+                  onDecide={queue.submitDecision}
+                />
+              </Reveal>
+            ))}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

@@ -22,5 +22,14 @@ export {
 } from "./FeedbackStates";
 export { FoodLoopLogo } from "./FoodLoopLogo";
 export { FieldLabel, Input, Select, Textarea } from "./FormControls";
+export {
+  CountUp,
+  PageBanner,
+  PageTransition,
+  Reveal,
+  Stamp,
+  type BannerTone,
+  type StampTone,
+} from "./Motion";
 export { ProgressBar, type ProgressBarProps } from "./ProgressBar";
 export { ToastProvider, useToast } from "./ToastProvider";

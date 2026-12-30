@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppNav } from "@/components/AppNav";
-import { ToastProvider } from "@/components/ui";
+import { PageTransition, ToastProvider } from "@/components/ui";
 import { AuthProvider } from "@/hooks/use-auth";
 import "./globals.css";
 
@@ -40,7 +40,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <AuthProvider>
             <ToastProvider>
               <AppNav />
-              <div className="flex-1">{children}</div>
+              <div className="flex-1">
+                <PageTransition>{children}</PageTransition>
+              </div>
               <footer className="border-t-[3px] border-ink bg-ink px-4 py-5 text-center text-sm font-semibold text-cream">
                 <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-3 sm:flex-row">
                   <p className="font-display text-lg normal-case tracking-wide text-gold">

@@ -71,7 +71,7 @@ h3,
 /* Tactile button press-down physics */
 .brutal-press {
   box-shadow: 4px 4px 0 var(--ink);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease;
 }
 .brutal-press:hover:not(:disabled) {
   transform: translate(2px, 2px);
@@ -84,7 +84,7 @@ h3,
 
 .brutal-press-sm {
   box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease;
 }
 .brutal-press-sm:hover:not(:disabled) {
   transform: translate(1.5px, 1.5px);
@@ -95,6 +95,16 @@ h3,
   box-shadow: 0 0 0 var(--ink);
 }
 
+/* Interactive card hover shadow shift */
+.card-interactive {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.card-interactive:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* Keyframes */
 @keyframes fl-spin {
   to {
     transform: rotate(360deg);
@@ -113,10 +123,88 @@ h3,
   }
 }
 
-@keyframes fl-pop {
-  from {
-    transform: scale(1.6) rotate(-5deg);
+@keyframes fl-stamp-pop {
+  0% {
+    transform: scale(2.2) rotate(-6deg);
     opacity: 0;
+  }
+  70% {
+    transform: scale(0.94) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-6deg);
+    opacity: 1;
+  }
+}
+
+@keyframes fl-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fl-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fl-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fl-float-a {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-5deg) translateY(-7px);
+  }
+}
+
+@keyframes fl-float-b {
+  0%,
+  100% {
+    transform: rotate(4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-6px);
+  }
+}
+
+@keyframes fl-float-c {
+  0%,
+  100% {
+    transform: rotate(-2deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-2deg) translateY(-5px);
+  }
+}
+
+@keyframes fl-bar-slide {
+  0% {
+    transform: translateX(-60%);
+  }
+  100% {
+    transform: translateX(160%);
   }
 }
 
@@ -132,8 +220,41 @@ h3,
   animation: fl-pulse-urgent 1s ease-in-out infinite;
 }
 
-.animate-fl-pop {
-  animation: fl-pop 0.35s ease-out;
+.animate-fl-stamp {
+  animation: fl-stamp-pop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fl-page-in {
+  animation: fl-page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fl-drawer-in {
+  animation: fl-drawer-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fl-backdrop-in {
+  animation: fl-backdrop-in 0.2s ease-out both;
+}
+
+.animate-fl-bar-slide {
+  animation: fl-bar-slide 1.4s ease-in-out infinite;
+}
+
+@media (min-width: 640px) {
+  .animate-fl-float-a {
+    animation: fl-float-a 6s ease-in-out infinite;
+  }
+  .animate-fl-float-b {
+    animation: fl-float-b 6.8s ease-in-out infinite 0.5s;
+  }
+  .animate-fl-float-c {
+    animation: fl-float-c 5.6s ease-in-out infinite 1s;
+  }
+}
+
+/* Smooth details/accordion indicator rotation */
+details summary::-webkit-details-marker {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

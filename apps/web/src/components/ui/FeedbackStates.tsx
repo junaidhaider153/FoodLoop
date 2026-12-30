@@ -1,16 +1,29 @@
 import type { ReactNode } from "react";
 import { Button, ButtonLink } from "./Button";
-import { Card } from "./Card";
+import { Card, type CardTone } from "./Card";
+import { FoodLoopLogo } from "./FoodLoopLogo";
 
-export function SkeletonCard({ lines = 3 }: { lines?: number }) {
+const SKELETON_TONES: CardTone[] = ["cream", "sage", "peach"];
+
+export function SkeletonCard({
+  lines = 3,
+  tone = "cream",
+}: {
+  lines?: number;
+  tone?: CardTone;
+}) {
   return (
-    <Card tone="cream" elevated={false} className="space-y-3 animate-pulse">
-      <div className="h-6 w-2/3 rounded-full bg-peach border border-ink/20" />
+    <Card tone={tone} elevated={false} className="space-y-3 animate-pulse">
+      <div className="flex items-center justify-between gap-2">
+        <div className="h-5 w-24 rounded-full border-2 border-ink/25 bg-ink/10" />
+        <div className="h-5 w-20 rounded-full border-2 border-ink/25 bg-ink/10" />
+      </div>
+      <div className="h-7 w-3/4 rounded-[10px] bg-ink/15" />
       {Array.from({ length: lines }).map((_, idx) => (
         <div
           key={idx}
-          className="h-4 rounded-full bg-peach/80"
-          style={{ width: idx === lines - 1 ? "55%" : "100%" }}
+          className="h-3.5 rounded-full bg-ink/10"
+          style={{ width: idx === lines - 1 ? "58%" : "100%" }}
         />
       ))}
     </Card>
@@ -18,21 +31,30 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
 }
 
 export function LoadingState({
-  label = "Loading FoodLoop...",
-  cards = 2,
+  label = "Loading the loop...",
+  cards = 3,
 }: {
   label?: string;
   cards?: number;
 }) {
   return (
-    <main className="mx-auto max-w-4xl space-y-4 px-4 py-6">
-      <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-gold px-4 py-1 text-xs font-extrabold uppercase">
-        <span className="inline-block h-3.5 w-3.5 rounded-full border-[3px] border-forest border-r-orange animate-fl-spin" />
-        <span>{label}</span>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:py-12">
+      <Card tone="gold" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <FoodLoopLogo size="lg" />
+          <span className="rounded-full border-2 border-ink bg-cream px-3 py-1 text-xs font-extrabold uppercase">
+            Syncing live stock
+          </span>
+        </div>
+        <h1 className="text-4xl text-ink sm:text-5xl">{label}</h1>
+        <div className="relative h-3.5 w-full overflow-hidden rounded-full border-2 border-ink bg-cream">
+          <div className="h-full w-2/5 rounded-full bg-forest animate-fl-bar-slide" />
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: cards }).map((_, idx) => (
-          <SkeletonCard key={idx} />
+          <SkeletonCard key={idx} tone={SKELETON_TONES[idx % SKELETON_TONES.length]} />
         ))}
       </div>
     </main>
@@ -89,24 +111,31 @@ export function ErrorState({
   backLabel?: string;
 }) {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10">
-      <Card tone="peach" className="space-y-4">
-        <span className="inline-block rounded-full border-2 border-ink bg-urgent px-3 py-0.5 text-xs font-extrabold uppercase text-cream">
-          Error
+    <main className="mx-auto max-w-2xl px-4 py-12">
+      <div className="relative">
+        <span
+          aria-hidden="true"
+          className="absolute -right-2 -top-4 z-10 rotate-6 rounded-full border-[2.5px] border-ink bg-urgent px-4 py-1 font-display-heading text-base text-cream shadow-brutal-sm"
+        >
+          Something broke
         </span>
-        <h1 className="text-4xl text-ink sm:text-5xl">{title}</h1>
-        <p className="text-sm font-semibold text-ink/85">{message}</p>
-        <div className="flex flex-wrap gap-3 pt-1">
-          {onRetry && (
-            <Button variant="gold" onClick={onRetry}>
-              Try again
-            </Button>
-          )}
-          <ButtonLink href={backHref} variant="cream">
-            {backLabel}
-          </ButtonLink>
-        </div>
-      </Card>
+        <Card tone="orange" className="space-y-4 pt-8 shadow-brutal-xl">
+          <h1 className="text-5xl text-ink sm:text-6xl">{title}</h1>
+          <p className="rounded-[16px] border-2 border-ink bg-cream p-3 text-sm font-bold text-ink">
+            {message}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-1">
+            {onRetry && (
+              <Button variant="gold" size="lg" onClick={onRetry}>
+                Try again
+              </Button>
+            )}
+            <ButtonLink href={backHref} variant="cream" size="lg">
+              {backLabel}
+            </ButtonLink>
+          </div>
+        </Card>
+      </div>
     </main>
   );
 }
@@ -123,25 +152,37 @@ export function EmptyState({
   "data-testid"?: string;
 }) {
   return (
-    <Card tone="peach" elevated={false} data-testid={testId} className="space-y-3 text-center py-8">
-      <h2 className="text-3xl text-ink">{title}</h2>
+    <Card
+      tone="peach"
+      elevated={false}
+      data-testid={testId}
+      className="space-y-3 py-10 text-center"
+    >
+      <h2 className="text-4xl text-ink">{title}</h2>
       <p className="mx-auto max-w-md text-sm font-semibold text-ink/80">{description}</p>
       {action && <div className="pt-2">{action}</div>}
     </Card>
   );
 }
 
-export function AuthRequiredState({ message = "Please sign in to access this workspace." }: { message?: string }) {
+export function AuthRequiredState({
+  message = "Please sign in to access this workspace.",
+}: {
+  message?: string;
+}) {
   return (
-    <main className="mx-auto max-w-xl px-4 py-10">
-      <Card tone="sage" className="space-y-4 text-center">
-        <h1 className="text-4xl text-ink">Sign in required</h1>
+    <main className="mx-auto max-w-xl px-4 py-12">
+      <Card tone="sage" className="space-y-4 text-center shadow-brutal-xl">
+        <span className="inline-block rounded-full border-2 border-ink bg-gold px-3.5 py-0.5 text-xs font-extrabold uppercase">
+          Verified Access
+        </span>
+        <h1 className="text-5xl text-ink">Sign in required</h1>
         <p className="text-sm font-semibold text-ink/85">{message}</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink href="/login" variant="gold">
+        <div className="flex flex-wrap justify-center gap-3 pt-1">
+          <ButtonLink href="/login" variant="gold" size="lg">
             Sign in
           </ButtonLink>
-          <ButtonLink href="/register" variant="forest">
+          <ButtonLink href="/register" variant="forest" size="lg">
             Create account
           </ButtonLink>
         </div>

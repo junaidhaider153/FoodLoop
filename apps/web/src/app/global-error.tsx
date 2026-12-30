@@ -21,77 +21,92 @@ export default function GlobalError({
           padding: "24px",
         }}
       >
-        <main
-          style={{
-            maxWidth: "560px",
-            width: "100%",
-            backgroundColor: "#f6e6d9",
-            border: "2.5px solid #2b3022",
-            borderRadius: "24px",
-            padding: "28px",
-            boxShadow: "6px 6px 0 #2b3022",
-          }}
-        >
+        <main style={{ maxWidth: "600px", width: "100%", position: "relative" }}>
           <span
+            aria-hidden="true"
             style={{
-              display: "inline-block",
+              position: "absolute",
+              right: "-6px",
+              top: "-16px",
+              transform: "rotate(6deg)",
               backgroundColor: "#c4452d",
               color: "#fff4ec",
-              border: "2px solid #2b3022",
+              border: "2.5px solid #2b3022",
               borderRadius: "9999px",
-              padding: "2px 12px",
-              fontSize: "12px",
+              padding: "4px 14px",
+              fontSize: "13px",
               fontWeight: 800,
               textTransform: "uppercase",
+              boxShadow: "3px 3px 0 #2b3022",
             }}
           >
-            Critical Recovery
+            Something broke
           </span>
-          <h1
+          <div
             style={{
-              margin: "12px 0 8px",
-              fontSize: "38px",
-              lineHeight: 0.95,
-              textTransform: "uppercase",
+              backgroundColor: "#ff7a3d",
+              border: "2.5px solid #2b3022",
+              borderRadius: "28px",
+              padding: "32px",
+              boxShadow: "7px 7px 0 #2b3022",
             }}
           >
-            FoodLoop hit an unexpected error
-          </h1>
-          <p style={{ fontSize: "15px", fontWeight: 600, marginBottom: "20px" }}>
-            {error.message || "Please try reloading the application."}
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-            <button
-              type="button"
-              onClick={reset}
+            <h1
               style={{
-                backgroundColor: "#ffc93c",
-                color: "#2b3022",
-                border: "2.5px solid #2b3022",
-                borderRadius: "9999px",
-                padding: "10px 20px",
-                fontWeight: 800,
-                cursor: "pointer",
-                boxShadow: "4px 4px 0 #2b3022",
+                margin: "0 0 12px",
+                fontSize: "48px",
+                lineHeight: 0.95,
+                textTransform: "uppercase",
               }}
             >
-              Try again
-            </button>
-            <a
-              href="/"
+              FoodLoop hit an unexpected error
+            </h1>
+            <p
               style={{
                 backgroundColor: "#fff4ec",
-                color: "#2b3022",
-                border: "2.5px solid #2b3022",
-                borderRadius: "9999px",
-                padding: "10px 20px",
-                fontWeight: 800,
-                textDecoration: "none",
-                boxShadow: "4px 4px 0 #2b3022",
+                border: "2px solid #2b3022",
+                borderRadius: "16px",
+                padding: "12px 14px",
+                fontSize: "15px",
+                fontWeight: 700,
+                marginBottom: "22px",
               }}
             >
-              Back to home
-            </a>
+              {error.message || "Please try reloading the application."}
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
+              <button
+                type="button"
+                onClick={reset}
+                style={{
+                  backgroundColor: "#ffc93c",
+                  color: "#2b3022",
+                  border: "2.5px solid #2b3022",
+                  borderRadius: "9999px",
+                  padding: "12px 24px",
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  boxShadow: "4px 4px 0 #2b3022",
+                }}
+              >
+                Try again
+              </button>
+              <a
+                href="/"
+                style={{
+                  backgroundColor: "#fff4ec",
+                  color: "#2b3022",
+                  border: "2.5px solid #2b3022",
+                  borderRadius: "9999px",
+                  padding: "12px 24px",
+                  fontWeight: 800,
+                  textDecoration: "none",
+                  boxShadow: "4px 4px 0 #2b3022",
+                }}
+              >
+                Back to home
+              </a>
+            </div>
           </div>
         </main>
       </body>

@@ -14,6 +14,7 @@ const TONE_STYLES: Record<CardTone, string> = {
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   tone?: CardTone;
   elevated?: boolean;
+  interactive?: boolean;
   as?: "div" | "section" | "article";
   children: ReactNode;
 }
@@ -21,6 +22,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 export function Card({
   tone = "cream",
   elevated = true,
+  interactive = false,
   as = "div",
   className = "",
   children,
@@ -32,6 +34,7 @@ export function Card({
       className={[
         "rounded-[24px] border-[2.5px] border-ink p-4 sm:p-6",
         elevated ? "shadow-brutal-lg" : "shadow-brutal-sm",
+        interactive ? "card-interactive" : "",
         TONE_STYLES[tone],
         className,
       ]

@@ -16,7 +16,7 @@ export default function RouteError({
 
   return (
     <ErrorState
-      title="Something broke in this view"
+      title="Something went off the loop"
       message={
         error.message ||
         "An unexpected error interrupted this screen. Your reservations and inventory remain safely stored in PostgreSQL."

@@ -28,7 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timerRef.current = window.setTimeout(() => {
       setMessage(null);
       timerRef.current = null;
-    }, 3000);
+    }, 2800);
   }, []);
 
   useEffect(() => {
@@ -47,8 +47,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         data-testid="toast-region"
         className={[
-          "pointer-events-none fixed bottom-5 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 rounded-full border-2 border-gold bg-ink px-5 py-3 text-center text-sm font-extrabold text-cream shadow-brutal transition-all duration-300",
-          message ? "translate-y-0 opacity-100" : "translate-y-24 opacity-0",
+          "pointer-events-none fixed bottom-5 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 rounded-full border-[2.5px] border-gold bg-ink px-5 py-3 text-center text-sm font-extrabold text-cream shadow-brutal transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+          message ? "translate-y-0 scale-100 opacity-100" : "translate-y-24 scale-95 opacity-0",
         ].join(" ")}
       >
         {message ?? ""}
