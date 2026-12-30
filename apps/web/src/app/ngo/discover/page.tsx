@@ -3,6 +3,24 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import type { FoodCategoryId } from "@foodloop/contracts";
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  CountdownPill,
+  Drawer,
+  EmptyState,
+  ErrorBanner,
+  FieldLabel,
+  Input,
+  NoticeBanner,
+  ProgressBar,
+  Select,
+  SkeletonCard,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import {
   PUNJAB_CITY_PRESETS,
@@ -18,157 +36,163 @@ function formatDistance(meters: number): string {
 export default function NgoDiscoverPage() {
   const { user, loading: authLoading } = useAuth();
   const d = useDiscovery();
+  const { showToast } = useToast();
 
-  if (authLoading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading) {
+    return (
+      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+        <SkeletonCard />
+        <SkeletonCard />
+      </main>
+    );
+  }
+  if (!user) {
+    return <AuthRequiredState message="Sign in as a verified Recipient Organization to discover nearby surplus food." />;
+  }
 
   const handleReserveSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    await d.submitReservation();
+    const created = await d.submitReservation();
+    if (created) {
+      showToast(`Reserved ${created.requestedQuantity} ${created.quantityUnit}!`);
+    }
   };
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Nearby Surplus Food ({d.total})</h1>
-        <Link href="/ngo/reservations" className="border px-2 py-1 text-xs">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <Badge tone="avail">~400m Fuzzed PostGIS Discovery</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Nearby Surplus ({d.total})</h1>
+          <p className="max-w-xl text-xs font-bold text-ink/75">
+            Neighborhood areas shown are approximate for donor privacy. Exact street address unlocks
+            immediately after donor acceptance.
+          </p>
+        </div>
+        <ButtonLink href="/ngo/reservations" variant="cream" size="sm">
           My Reservations
-        </Link>
+        </ButtonLink>
       </header>
 
-      <p className="text-xs">
-        Locations shown are approximate (~400m area privacy). Exact pickup address is shared once
-        your reservation is accepted.
-      </p>
+      <Card tone="peach" elevated={false} as="section" aria-label="Discovery filters">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <FieldLabel label="City / Area">
+            <Select
+              data-testid="discover-city"
+              value={d.cityId}
+              onChange={(e) => d.selectCity(e.target.value)}
+            >
+              {PUNJAB_CITY_PRESETS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+              {d.cityId === "custom" && <option value="custom">Current GPS Location</option>}
+            </Select>
+          </FieldLabel>
 
-      <section aria-label="Discovery filters" className="grid grid-cols-1 gap-2 border p-3 sm:grid-cols-2">
-        <label className="block">
-          <span>City / Area</span>
-          <select
-            data-testid="discover-city"
-            value={d.cityId}
-            onChange={(e) => d.selectCity(e.target.value)}
-            className="mt-1 w-full border p-2"
-          >
-            {PUNJAB_CITY_PRESETS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-            {d.cityId === "custom" && <option value="custom">Current GPS Location</option>}
-          </select>
-        </label>
+          <FieldLabel label="Search Radius">
+            <Select
+              data-testid="discover-radius"
+              value={String(d.radiusMeters)}
+              onChange={(e) => d.setRadiusMeters(Number(e.target.value))}
+            >
+              <option value="2000">2 km</option>
+              <option value="5000">5 km</option>
+              <option value="10000">10 km</option>
+              <option value="25000">25 km</option>
+              <option value="50000">50 km</option>
+            </Select>
+          </FieldLabel>
 
-        <label className="block">
-          <span>Search Radius</span>
-          <select
-            data-testid="discover-radius"
-            value={String(d.radiusMeters)}
-            onChange={(e) => d.setRadiusMeters(Number(e.target.value))}
-            className="mt-1 w-full border p-2"
-          >
-            <option value="2000">2 km</option>
-            <option value="5000">5 km</option>
-            <option value="10000">10 km</option>
-            <option value="25000">25 km</option>
-            <option value="50000">50 km</option>
-          </select>
-        </label>
+          <FieldLabel label="Food Category">
+            <Select
+              data-testid="discover-category"
+              value={d.categoryId}
+              onChange={(e) => d.setCategoryId(e.target.value as FoodCategoryId | "")}
+            >
+              <option value="">All Categories</option>
+              {d.categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.displayName}
+                </option>
+              ))}
+            </Select>
+          </FieldLabel>
 
-        <label className="block">
-          <span>Food Category</span>
-          <select
-            data-testid="discover-category"
-            value={d.categoryId}
-            onChange={(e) => d.setCategoryId(e.target.value as FoodCategoryId | "")}
-            className="mt-1 w-full border p-2"
-          >
-            <option value="">All Categories</option>
-            {d.categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
+          <FieldLabel label="Sort By">
+            <Select
+              data-testid="discover-sort"
+              value={d.sort}
+              onChange={(e) => d.setSort(e.target.value as DiscoverySort)}
+            >
+              <option value="nearest">Nearest First</option>
+              <option value="soonest_deadline">Soonest Pickup Deadline</option>
+              <option value="newest">Newest Published</option>
+            </Select>
+          </FieldLabel>
+        </div>
 
-        <label className="block">
-          <span>Sort By</span>
-          <select
-            data-testid="discover-sort"
-            value={d.sort}
-            onChange={(e) => d.setSort(e.target.value as DiscoverySort)}
-            className="mt-1 w-full border p-2"
-          >
-            <option value="nearest">Nearest First</option>
-            <option value="soonest_deadline">Soonest Pickup Deadline</option>
-            <option value="newest">Newest Published</option>
-          </select>
-        </label>
-
-        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-          <button
-            type="button"
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            variant="cream"
+            size="sm"
             disabled={d.geoBusy}
             onClick={d.useBrowserLocation}
             data-testid="discover-use-location"
-            className="border px-2 py-1 text-xs"
           >
             {d.geoBusy ? "Locating..." : "Use My Location"}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="gold"
+            size="sm"
             disabled={d.loading}
             onClick={() => void d.refresh()}
             data-testid="discover-refresh"
-            className="border px-2 py-1 text-xs"
           >
             Refresh
-          </button>
+          </Button>
         </div>
-      </section>
+      </Card>
 
-      {d.error && (
-        <p role="alert" data-testid="discover-error" className="border p-2">
-          {d.error}
-        </p>
-      )}
+      {d.error && !d.activeReserve && <ErrorBanner message={d.error} data-testid="discover-error" />}
+
       {d.notice && (
-        <div role="status" data-testid="reserve-success" className="flex flex-wrap items-center justify-between gap-2 border p-2">
-          <span>{d.notice}</span>
-          {d.lastReservation && (
-            <Link href="/ngo/reservations" className="underline">
-              View Reservation
-            </Link>
-          )}
-        </div>
+        <NoticeBanner data-testid="reserve-success">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{d.notice}</span>
+            {d.lastReservation && (
+              <Link href="/ngo/reservations" className="underline">
+                View Reservation
+              </Link>
+            )}
+          </div>
+        </NoticeBanner>
       )}
 
-      {d.activeReserve && (
-        <form
-          onSubmit={(e) => void handleReserveSubmit(e)}
-          data-testid="reserve-sheet"
-          className="space-y-3 border-2 p-3"
-        >
-          <header className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold">
-              Reserve: {d.activeReserve.donation.title} (Available:{" "}
-              {d.activeReserve.donation.availableQuantity} {d.activeReserve.donation.quantityUnit})
-            </h2>
-            <button
-              type="button"
-              onClick={d.closeReserveSheet}
-              data-testid="reserve-close"
-              className="border px-2 py-1 text-xs"
-            >
-              Close
-            </button>
-          </header>
+      <Drawer
+        open={Boolean(d.activeReserve)}
+        onClose={d.closeReserveSheet}
+        title={d.activeReserve ? `Reserve: ${d.activeReserve.donation.title}` : "Reserve"}
+        subtitle={
+          d.activeReserve
+            ? `Available: ${d.activeReserve.donation.availableQuantity} ${d.activeReserve.donation.quantityUnit} · ${d.activeReserve.donation.areaPublicLabel}, ${d.activeReserve.donation.city}`
+            : undefined
+        }
+      >
+        {d.activeReserve && (
+          <form
+            onSubmit={(e) => void handleReserveSubmit(e)}
+            data-testid="reserve-sheet"
+            className="space-y-4"
+          >
+            {d.error && <ErrorBanner message={d.error} data-testid="discover-error" />}
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <label className="block">
-              <span>Quantity ({d.activeReserve.donation.quantityUnit})</span>
-              <input
+            <FieldLabel
+              label={`Quantity (${d.activeReserve.donation.quantityUnit})`}
+              hint={`Max ${d.activeReserve.donation.availableQuantity}`}
+            >
+              <Input
                 type="number"
                 required
                 step="any"
@@ -177,88 +201,145 @@ export default function NgoDiscoverPage() {
                 data-testid="reserve-qty-input"
                 value={d.activeReserve.requestedQuantity}
                 onChange={(e) => d.updateReserveField("requestedQuantity", e.target.value)}
-                className="mt-1 w-full border p-2"
               />
-            </label>
-            <label className="block">
-              <span>Collector Name (optional)</span>
-              <input
-                type="text"
-                data-testid="reserve-collector-name"
-                value={d.activeReserve.collectorName}
-                onChange={(e) => d.updateReserveField("collectorName", e.target.value)}
-                className="mt-1 w-full border p-2"
-              />
-            </label>
-            <label className="block">
-              <span>Collector Phone (optional)</span>
-              <input
-                type="tel"
-                data-testid="reserve-collector-phone"
-                value={d.activeReserve.collectorPhone}
-                onChange={(e) => d.updateReserveField("collectorPhone", e.target.value)}
-                className="mt-1 w-full border p-2"
-              />
-            </label>
-          </div>
+            </FieldLabel>
 
-          <p className="text-xs">
-            Retry-safe key: <code data-testid="reserve-idempotency-key">{d.activeReserve.idempotencyKey}</code>
-          </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FieldLabel label="Collector Name" hint="Optional">
+                <Input
+                  type="text"
+                  data-testid="reserve-collector-name"
+                  value={d.activeReserve.collectorName}
+                  onChange={(e) => d.updateReserveField("collectorName", e.target.value)}
+                  placeholder="Driver / volunteer"
+                />
+              </FieldLabel>
+              <FieldLabel label="Collector Phone" hint="Optional">
+                <Input
+                  type="tel"
+                  data-testid="reserve-collector-phone"
+                  value={d.activeReserve.collectorPhone}
+                  onChange={(e) => d.updateReserveField("collectorPhone", e.target.value)}
+                  placeholder="+92300..."
+                />
+              </FieldLabel>
+            </div>
 
-          <button
-            type="submit"
-            disabled={d.reserveBusy}
-            data-testid="reserve-submit"
-            className="border px-3 py-2 font-medium"
-          >
-            {d.reserveBusy ? "Submitting Hold..." : "Confirm Reservation"}
-          </button>
-        </form>
-      )}
+            <div className="rounded-[14px] border-2 border-ink bg-peach px-3 py-2 text-xs font-bold">
+              Retry-safe key (kept across network retries):{" "}
+              <code data-testid="reserve-idempotency-key" className="break-all font-mono">
+                {d.activeReserve.idempotencyKey}
+              </code>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                variant="forest"
+                size="lg"
+                disabled={d.reserveBusy}
+                data-testid="reserve-submit"
+                className="flex-1"
+              >
+                {d.reserveBusy ? "Submitting Hold..." : "Confirm Reservation"}
+              </Button>
+              <Button
+                type="button"
+                variant="cream"
+                size="lg"
+                onClick={d.closeReserveSheet}
+                data-testid="reserve-close"
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </Drawer>
 
       {d.loading ? (
-        <p>Searching nearby surplus listings...</p>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : d.items.length === 0 ? (
-        <p data-testid="discover-empty">No available listings found within this radius.</p>
+        <EmptyState
+          title="No listings in this radius"
+          description="Try expanding your search radius or switching city presets to check nearby verified donors."
+          data-testid="discover-empty"
+          action={
+            <Button variant="gold" onClick={() => d.setRadiusMeters(50_000)}>
+              Expand to 50 km
+            </Button>
+          }
+        />
       ) : (
-        <section data-testid="discover-list" className="space-y-3">
-          {d.items.map((item) => (
-            <article
-              key={item.id}
-              data-testid={`discover-item-${item.id}`}
-              className="space-y-2 border p-3"
-            >
-              <header className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">{item.title}</h2>
-                <span className="text-xs">
-                  {formatDistance(item.distanceMeters)} · {item.areaPublicLabel}, {item.city}
-                </span>
-              </header>
-              <p className="text-xs">
-                Food Donor: <strong>{item.donorDisplayName}</strong> · Available:{" "}
-                <strong>
-                  {item.availableQuantity} / {item.totalQuantity} {item.quantityUnit}
-                </strong>
-                {item.autoAcceptVerifiedNgos ? " · Instant Accept" : ""}
-              </p>
-              <p className="text-xs">
-                Category: {item.categoryId} · Storage: {item.storageCondition} · Pickup by:{" "}
-                {new Date(item.collectionDeadline).toLocaleString()}
-              </p>
-              {item.allergens.length > 0 && (
-                <p className="text-xs">Allergens: {item.allergens.join(", ")}</p>
-              )}
-              <button
-                type="button"
-                data-testid={`reserve-open-${item.id}`}
-                onClick={() => d.openReserveSheet(item)}
-                className="border px-3 py-1 text-xs font-medium"
+        <section
+          data-testid="discover-list"
+          className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+        >
+          {d.items.map((item) => {
+            const avail = Number(item.availableQuantity);
+            const total = Number(item.totalQuantity);
+            return (
+              <Card
+                key={item.id}
+                as="article"
+                tone="cream"
+                data-testid={`discover-item-${item.id}`}
+                className="flex flex-col justify-between gap-4"
               >
-                Reserve
-              </button>
-            </article>
-          ))}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone={item.autoAcceptVerifiedNgos ? "gold" : "avail"}>
+                      {item.autoAcceptVerifiedNgos ? "Instant Accept" : "Available"}
+                    </Badge>
+                    <CountdownPill targetIso={item.collectionDeadline} />
+                  </div>
+
+                  <div>
+                    <h2 className="text-3xl text-ink">{item.title}</h2>
+                    <p className="mt-1 text-xs font-extrabold text-forest">
+                      {item.donorDisplayName} · {formatDistance(item.distanceMeters)} ·{" "}
+                      {item.areaPublicLabel}, {item.city}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-extrabold">
+                      <span>
+                        {item.availableQuantity} / {item.totalQuantity} {item.quantityUnit} left
+                      </span>
+                      <span>{item.categoryId}</span>
+                    </div>
+                    <ProgressBar value={avail} max={total} label="Remaining portions" />
+                  </div>
+
+                  <p className="text-xs font-semibold text-ink/75">
+                    Storage: {item.storageCondition} · Pickup by{" "}
+                    {new Date(item.collectionDeadline).toLocaleString()}
+                  </p>
+
+                  {item.allergens.length > 0 && (
+                    <p className="rounded-[12px] border border-ink/30 bg-peach px-2.5 py-1 text-xs font-bold">
+                      Allergens: {item.allergens.join(", ")}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  variant="orange"
+                  size="md"
+                  data-testid={`reserve-open-${item.id}`}
+                  onClick={() => d.openReserveSheet(item)}
+                  className="w-full"
+                >
+                  Reserve Portions
+                </Button>
+              </Card>
+            );
+          })}
         </section>
       )}
     </main>

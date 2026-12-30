@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import Link from "next/link";
 
-export type ButtonVariant = "gold" | "forest" | "orange" | "cream" | "danger";
+export type ButtonVariant = "gold" | "forest" | "orange" | "cream" | "sage" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
@@ -9,6 +9,7 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
   forest: "bg-forest text-cream",
   orange: "bg-orange text-ink",
   cream: "bg-cream text-ink",
+  sage: "bg-sage text-ink",
   danger: "bg-urgent text-cream",
 };
 

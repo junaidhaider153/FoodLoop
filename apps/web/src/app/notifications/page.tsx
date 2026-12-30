@@ -1,89 +1,118 @@
 "use client";
 
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  LoadingState,
+  NoticeBanner,
+  SkeletonCard,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useNotifications } from "@/hooks/use-notifications";
 
 export default function NotificationsPage() {
   const { user, loading: authLoading } = useAuth();
   const n = useNotifications(Boolean(user));
+  const { showToast } = useToast();
 
-  if (authLoading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading) return <LoadingState label="Loading notifications..." cards={2} />;
+  if (!user) return <AuthRequiredState message="Sign in to view your FoodLoop alert inbox." />;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">
-          Notifications (<span data-testid="notifications-unread-count">{n.unreadCount}</span> unread)
-        </h1>
+    <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <Badge tone="gold">In-App &amp; PWA Web Push</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">
+            Notifications (
+            <span data-testid="notifications-unread-count">{n.unreadCount}</span> unread)
+          </h1>
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1 text-xs">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-extrabold">
             <input
               type="checkbox"
               checked={n.unreadOnly}
               onChange={(e) => n.setUnreadOnly(e.target.checked)}
+              className="accent-forest"
             />
             <span>Unread only</span>
           </label>
-          <button
-            type="button"
+          <Button
+            variant="orange"
+            size="sm"
             onClick={() => void n.enableWebPush()}
             data-testid="push-enable-btn"
-            className="border px-2 py-1 text-xs"
           >
             Enable Push Alerts
-          </button>
-          <button
-            type="button"
-            onClick={() => void n.refresh()}
-            className="border px-2 py-1 text-xs"
-          >
+          </Button>
+          <Button variant="cream" size="sm" onClick={() => void n.refresh()}>
             Refresh
-          </button>
+          </Button>
         </div>
       </header>
 
-      {n.error && <p role="alert" className="border p-2">{n.error}</p>}
-      {n.pushStatus && (
-        <p role="status" data-testid="push-status" className="border p-2">
-          {n.pushStatus}
-        </p>
-      )}
+      {n.error && <ErrorBanner message={n.error} />}
+      {n.pushStatus && <NoticeBanner data-testid="push-status">{n.pushStatus}</NoticeBanner>}
 
       {n.loading ? (
-        <p>Loading notifications...</p>
+        <div className="space-y-3">
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+        </div>
       ) : n.items.length === 0 ? (
-        <p data-testid="notifications-empty">No notifications yet.</p>
+        <EmptyState
+          title="All caught up"
+          description="Nearby listing alerts, reservation updates, and handover notifications appear here in real time."
+          data-testid="notifications-empty"
+        />
       ) : (
-        <section data-testid="notifications-list" className="space-y-2">
+        <section data-testid="notifications-list" className="space-y-3">
           {n.items.map((item) => (
-            <article
+            <Card
               key={item.id}
+              as="article"
+              tone={item.readAt ? "cream" : "sage"}
+              elevated={!item.readAt}
               data-testid={`notification-item-${item.id}`}
-              className="space-y-1 border p-3"
+              className="space-y-2"
             >
-              <header className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">{item.title}</h2>
-                <span className="text-xs">{new Date(item.createdAt).toLocaleString()}</span>
-              </header>
-              <p>{item.body}</p>
-              <div className="flex items-center justify-between text-xs">
-                <span>
-                  {item.eventType} · {item.readAt ? "Read" : "Unread"}
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-2xl text-ink">{item.title}</h2>
+                <span className="text-xs font-bold text-ink/70">
+                  {new Date(item.createdAt).toLocaleString()}
                 </span>
+              </div>
+              <p className="text-sm font-semibold text-ink/85">{item.body}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-ink/15 pt-2 text-xs font-extrabold">
+                <div className="flex items-center gap-2">
+                  <Badge tone={item.readAt ? "peach" : "gold"}>
+                    {item.readAt ? "Read" : "Unread"}
+                  </Badge>
+                  <span className="text-ink/70">{item.eventType}</span>
+                </div>
                 {!item.readAt && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="forest"
+                    size="sm"
                     disabled={n.busyId === item.id}
                     data-testid={`notification-mark-read-${item.id}`}
-                    onClick={() => void n.markRead(item.id)}
-                    className="border px-2 py-1"
+                    onClick={async () => {
+                      await n.markRead(item.id);
+                      showToast("Marked notification read");
+                    }}
                   >
                     Mark as read
-                  </button>
+                  </Button>
                 )}
               </div>
-            </article>
+            </Card>
           ))}
         </section>
       )}

@@ -1,92 +1,131 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/hooks/use-auth";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  FieldLabel,
+  Input,
+  LoadingState,
+  NoticeBanner,
+  Select,
+  StatusChip,
+  useToast,
+} from "@/components/ui";
 import { useAdminDisputes } from "@/hooks/use-admin-disputes";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function AdminDisputesPage() {
   const { user, loading: authLoading } = useAuth();
   const q = useAdminDisputes("DISPUTED");
+  const { showToast } = useToast();
   const [finalQuantities, setFinalQuantities] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  if (authLoading || q.loading) return <main className="p-4 text-sm">Loading...</main>;
+  if (authLoading || q.loading) return <LoadingState label="Loading disputes..." cards={2} />;
   if (!user || (user.systemRole !== "ADMIN" && user.systemRole !== "SUPER_ADMIN")) {
-    return <main className="p-4 text-sm">Admin access required.</main>;
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-10">
+        <Card tone="peach" className="space-y-2">
+          <Badge tone="urgent">Restricted</Badge>
+          <h1 className="text-4xl text-ink">Admin Dispute Resolution</h1>
+          <p className="text-sm font-semibold text-ink/80">Admin access required.</p>
+        </Card>
+      </main>
+    );
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Admin Dispute Resolution ({q.total})</h1>
-        <select
-          aria-label="Filter disputes"
-          data-testid="disputes-status-filter"
-          value={q.statusFilter}
-          onChange={(e) => q.setStatusFilter(e.target.value)}
-          className="border p-1 text-sm"
-        >
-          <option value="DISPUTED">Open Disputes</option>
-          <option value="ALL">All Disputed History</option>
-        </select>
+    <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <Badge tone="urgent">Two-Party Reconciliation</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">
+            Dispute Resolution ({q.total})
+          </h1>
+        </div>
+        <div className="w-full sm:w-52">
+          <Select
+            aria-label="Filter disputes"
+            data-testid="disputes-status-filter"
+            value={q.statusFilter}
+            onChange={(e) => q.setStatusFilter(e.target.value)}
+            className="mt-0"
+          >
+            <option value="DISPUTED">Open Disputes</option>
+            <option value="ALL">All Disputed History</option>
+          </Select>
+        </div>
       </header>
 
-      {q.error && (
-        <p role="alert" data-testid="disputes-error" className="border p-2">
-          {q.error}
-        </p>
-      )}
-      {q.notice && (
-        <p role="status" data-testid="disputes-notice" className="border p-2">
-          {q.notice}
-        </p>
-      )}
+      {q.error && <ErrorBanner message={q.error} data-testid="disputes-error" />}
+      {q.notice && <NoticeBanner data-testid="disputes-notice">{q.notice}</NoticeBanner>}
 
       {q.items.length === 0 ? (
-        <p data-testid="disputes-empty">No disputes found for this filter.</p>
+        <EmptyState
+          title="No disputes found"
+          description="Quantity mismatches or 24-hour unconfirmed handovers appear here with their full append-only event log."
+          data-testid="disputes-empty"
+        />
       ) : (
-        <section data-testid="disputes-list" className="space-y-4">
+        <section data-testid="disputes-list" className="space-y-5">
           {q.items.map((item) => {
             const busy = q.busyId === item.id;
             const qtyVal =
               finalQuantities[item.id] ?? item.donorReportedQuantity ?? item.requestedQuantity;
             const reasonVal = reasons[item.id] ?? "";
             return (
-              <article
+              <Card
                 key={item.id}
+                as="article"
+                tone={item.status === "DISPUTED" ? "peach" : "cream"}
                 data-testid={`dispute-card-${item.id}`}
-                className="space-y-3 border p-3"
+                className="space-y-4"
               >
-                <header className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-semibold">
+                <header className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-3xl text-ink">
                     {item.donationTitle} ({item.requestedQuantity} {item.quantityUnit} reserved)
                   </h2>
-                  <span data-testid={`dispute-status-${item.id}`} className="border px-2 py-0.5 text-xs">
-                    {item.status}
-                  </span>
+                  <StatusChip status={item.status} data-testid={`dispute-status-${item.id}`} />
                 </header>
 
-                <p className="text-xs">
-                  Food Donor: <strong>{item.donorDisplayName}</strong> · Recipient Organization:{" "}
-                  <strong>{item.recipientDisplayName}</strong>
-                </p>
-                <p className="text-xs">
-                  Donor reported handover: <strong>{item.donorReportedQuantity ?? "—"}</strong>{" "}
-                  {item.quantityUnit} · Current collected: <strong>{item.collectedQuantity}</strong>{" "}
-                  {item.quantityUnit}
-                </p>
+                <div className="grid grid-cols-1 gap-2 rounded-[16px] border-2 border-ink bg-cream p-3 text-xs font-bold sm:grid-cols-2">
+                  <p>
+                    Food Donor: <span className="text-forest">{item.donorDisplayName}</span>
+                  </p>
+                  <p>
+                    Recipient Org: <span className="text-res">{item.recipientDisplayName}</span>
+                  </p>
+                  <p>
+                    Donor reported handover: <strong>{item.donorReportedQuantity ?? "—"}</strong>{" "}
+                    {item.quantityUnit}
+                  </p>
+                  <p>
+                    Current collected: <strong>{item.collectedQuantity}</strong> {item.quantityUnit}
+                  </p>
+                </div>
+
                 {item.decisionReason && (
-                  <p className="border p-2 text-xs">
-                    <strong>Dispute note:</strong> {item.decisionReason}
+                  <p className="rounded-[14px] border-2 border-ink bg-gold p-3 text-xs font-bold">
+                    <strong className="uppercase">Dispute Note:</strong> {item.decisionReason}
                   </p>
                 )}
 
-                <div data-testid={`dispute-events-${item.id}`} className="space-y-1 border p-2 text-xs">
-                  <p className="font-medium">Immutable Collection Event Timeline</p>
-                  <ul className="space-y-1">
+                <div
+                  data-testid={`dispute-events-${item.id}`}
+                  className="space-y-2 rounded-[16px] border-2 border-ink bg-cream p-3 text-xs"
+                >
+                  <p className="font-extrabold uppercase tracking-wide text-ink/75">
+                    Immutable Collection Event Timeline
+                  </p>
+                  <ul className="space-y-1.5 font-semibold">
                     {item.events.map((ev) => (
-                      <li key={ev.id}>
-                        <code>{ev.eventType}</code> ({ev.fromStatus ?? "—"} → {ev.toStatus})
+                      <li key={ev.id} className="border-l-4 border-forest pl-2.5">
+                        <code className="font-extrabold">{ev.eventType}</code> ({ev.fromStatus ?? "—"} →{" "}
+                        {ev.toStatus})
                         {ev.observedQuantity ? ` · qty=${ev.observedQuantity}` : ""}
                         {ev.notes ? ` · ${ev.notes}` : ""} ·{" "}
                         {new Date(ev.createdAt).toLocaleString()}
@@ -96,11 +135,10 @@ export default function AdminDisputesPage() {
                 </div>
 
                 {item.status === "DISPUTED" && (
-                  <div className="space-y-2 border-t pt-2">
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <label className="block">
-                        <span>Final Verified Quantity ({item.quantityUnit})</span>
-                        <input
+                  <div className="space-y-3 border-t-2 border-ink/15 pt-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <FieldLabel label={`Final Verified Quantity (${item.quantityUnit})`}>
+                        <Input
                           type="number"
                           step="any"
                           min="0.001"
@@ -110,57 +148,56 @@ export default function AdminDisputesPage() {
                           onChange={(e) =>
                             setFinalQuantities((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
-                          className="mt-1 w-full border p-1"
                         />
-                      </label>
-                      <label className="block">
-                        <span>Resolution Reason (min 5 chars)</span>
-                        <input
+                      </FieldLabel>
+                      <FieldLabel label="Resolution Reason" hint="Min 5 chars">
+                        <Input
                           type="text"
                           data-testid={`dispute-reason-${item.id}`}
                           value={reasonVal}
                           onChange={(e) =>
                             setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
-                          placeholder="Evidence reviewed & confirmed with both parties"
-                          className="mt-1 w-full border p-1"
+                          placeholder="Evidence reviewed with both parties"
                         />
-                      </label>
+                      </FieldLabel>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="forest"
+                        size="sm"
                         disabled={busy || reasonVal.trim().length < 5}
                         data-testid={`dispute-resolve-complete-${item.id}`}
-                        onClick={() =>
-                          void q.resolve(item.id, {
+                        onClick={async () => {
+                          const ok = await q.resolve(item.id, {
                             outcome: "COMPLETED",
                             finalQuantity: Number(qtyVal),
                             reason: reasonVal.trim(),
-                          })
-                        }
-                        className="border px-3 py-1 text-xs font-medium"
+                          });
+                          if (ok) showToast("Dispute resolved as COMPLETED");
+                        }}
                       >
                         Resolve as COMPLETED
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
                         disabled={busy || reasonVal.trim().length < 5}
                         data-testid={`dispute-resolve-cancel-${item.id}`}
-                        onClick={() =>
-                          void q.resolve(item.id, {
+                        onClick={async () => {
+                          const ok = await q.resolve(item.id, {
                             outcome: "CANCELLED",
                             reason: reasonVal.trim(),
-                          })
-                        }
-                        className="border px-3 py-1 text-xs"
+                          });
+                          if (ok) showToast("Dispute resolved as CANCELLED & stock released");
+                        }}
                       >
                         Resolve as CANCELLED (Release Stock)
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
-              </article>
+              </Card>
             );
           })}
         </section>

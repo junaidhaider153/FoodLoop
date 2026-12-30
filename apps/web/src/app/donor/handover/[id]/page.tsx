@@ -1,9 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { canOpenDispute } from "@foodloop/contracts";
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  ErrorBanner,
+  ErrorState,
+  FieldLabel,
+  Input,
+  LoadingState,
+  NoticeBanner,
+  StatusChip,
+  Textarea,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useHandover } from "@/hooks/use-handover";
 
@@ -14,6 +29,7 @@ export default function DonorHandoverPage() {
   const reservationId = typeof params?.id === "string" ? params.id : "";
   const { user, loading: authLoading } = useAuth();
   const h = useHandover(reservationId);
+  const { showToast } = useToast();
 
   const [pin, setPin] = useState("");
   const [qrToken, setQrToken] = useState("");
@@ -21,16 +37,16 @@ export default function DonorHandoverPage() {
   const [notes, setNotes] = useState("");
   const [disputeReason, setDisputeReason] = useState("");
 
-  if (authLoading || h.loading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading || h.loading) return <LoadingState label="Loading handover details..." cards={1} />;
+  if (!user) return <AuthRequiredState message="Sign in as the Food Donor to confirm pickup handover." />;
   if (!h.reservation) {
     return (
-      <main className="mx-auto max-w-2xl space-y-3 p-4 text-sm">
-        <p role="alert">{h.error ?? "Reservation not found."}</p>
-        <Link href="/donor/requests" className="underline">
-          Back to Requests
-        </Link>
-      </main>
+      <ErrorState
+        title="Reservation not found"
+        message={h.error ?? "We could not load this reservation."}
+        backHref="/donor/requests"
+        backLabel="Back to Requests"
+      />
     );
   }
 
@@ -50,215 +66,218 @@ export default function DonorHandoverPage() {
     e.preventDefault();
     const trimmedQr = qrToken.trim();
     const trimmedPin = pin.trim();
-    await h.confirmDonorHandover({
+    const res = await h.confirmDonorHandover({
       ...(trimmedQr ? { qrToken: trimmedQr } : { fallbackPin: trimmedPin }),
       actualQuantity: Number(effectiveQty),
       notes: notes.trim() || undefined,
     });
+    if (res) {
+      showToast("Donor handover confirmed! Waiting for NGO receipt.");
+    }
   };
 
   const handleDisputeSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await h.openDispute(disputeReason.trim());
-    if (ok) setDisputeReason("");
+    if (ok) {
+      setDisputeReason("");
+      showToast("Dispute opened for admin review");
+    }
   };
 
   return (
-    <main className="mx-auto max-w-lg space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Donor Pickup Handover</h1>
-        <Link href="/donor/requests" className="border px-2 py-1 text-xs">
+    <main className="mx-auto max-w-lg space-y-5 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <Badge tone="orange">Step 1 · Donor Handover</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Pickup Keypad</h1>
+        </div>
+        <ButtonLink href="/donor/requests" variant="cream" size="sm">
           Back to Requests
-        </Link>
+        </ButtonLink>
       </header>
 
-      {h.error && (
-        <p role="alert" data-testid="handover-error" className="border p-2">
-          {h.error}
-        </p>
-      )}
-      {h.notice && (
-        <p role="status" data-testid="handover-notice" className="border p-2">
-          {h.notice}
-        </p>
-      )}
+      {h.error && <ErrorBanner message={h.error} data-testid="handover-error" />}
+      {h.notice && <NoticeBanner data-testid="handover-notice">{h.notice}</NoticeBanner>}
 
-      <section className="space-y-1 border p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">
+      <Card tone="peach" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-2xl text-ink">
             {r.donationTitle} — {r.requestedQuantity} {r.quantityUnit}
           </h2>
-          <span data-testid="handover-status" className="border px-2 py-0.5 text-xs font-medium">
-            {r.status}
-          </span>
+          <StatusChip status={r.status} data-testid="handover-status" />
         </div>
-        <p className="text-xs">
-          Recipient Organization: <strong>{r.recipientDisplayName}</strong>
+        <p className="text-xs font-bold text-ink/80">
+          Recipient Organization: {r.recipientDisplayName}
           {r.collectorName ? ` · Collector: ${r.collectorName}` : ""}
         </p>
-      </section>
+      </Card>
 
       {canConfirmHandover ? (
-        <form onSubmit={(e) => void handleHandoverSubmit(e)} className="space-y-3 border p-3">
-          <h2 className="font-semibold">Step 1: Verify Driver 6-Digit PIN</h2>
+        <Card tone="cream">
+          <form onSubmit={(e) => void handleHandoverSubmit(e)} className="space-y-4">
+            <h2 className="text-2xl text-ink">Enter Driver&apos;s 6-Digit PIN</h2>
 
-          <label className="block">
-            <span>6-Digit Pickup PIN</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="\d{6}"
-              maxLength={6}
-              data-testid="donor-pin-input"
-              value={pin}
-              onChange={(e) => {
-                setQrToken("");
-                setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
-              }}
-              placeholder="Enter 6-digit PIN"
-              className="mt-1 w-full border p-2 text-center font-mono text-2xl tracking-widest"
-            />
-          </label>
+            <FieldLabel label="6-Digit Pickup PIN" hint="5 wrong tries revokes the pass">
+              <Input
+                type="text"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                data-testid="donor-pin-input"
+                value={pin}
+                onChange={(e) => {
+                  setQrToken("");
+                  setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
+                }}
+                placeholder="000000"
+                className="text-center font-display-heading text-4xl tracking-[0.25em]"
+              />
+            </FieldLabel>
 
-          <div
-            aria-label="PIN numeric keypad"
-            data-testid="donor-pin-keypad"
-            className="grid grid-cols-3 gap-2"
-          >
-            {KEYPAD_DIGITS.map((d) => (
+            <div
+              aria-label="PIN numeric keypad"
+              data-testid="donor-pin-keypad"
+              className="grid grid-cols-3 gap-2.5"
+            >
+              {KEYPAD_DIGITS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  data-testid={`pin-key-${d}`}
+                  onClick={() => appendDigit(d)}
+                  className="brutal-press-sm rounded-[18px] border-[2.5px] border-ink bg-gold py-3.5 font-display-heading text-3xl text-ink cursor-pointer"
+                >
+                  {d}
+                </button>
+              ))}
               <button
-                key={d}
                 type="button"
-                data-testid={`pin-key-${d}`}
-                onClick={() => appendDigit(d)}
-                className="border py-3 text-lg font-semibold"
+                data-testid="pin-key-clear"
+                onClick={() => setPin("")}
+                className="brutal-press-sm rounded-[18px] border-[2.5px] border-ink bg-peach py-3.5 text-xs font-extrabold uppercase text-ink cursor-pointer"
               >
-                {d}
+                Clear
               </button>
-            ))}
-            <button
-              type="button"
-              data-testid="pin-key-clear"
-              onClick={() => setPin("")}
-              className="border py-3 text-xs"
+              <button
+                type="button"
+                data-testid="pin-key-0"
+                onClick={() => appendDigit("0")}
+                className="brutal-press-sm rounded-[18px] border-[2.5px] border-ink bg-gold py-3.5 font-display-heading text-3xl text-ink cursor-pointer"
+              >
+                0
+              </button>
+              <button
+                type="button"
+                data-testid="pin-key-backspace"
+                onClick={() => setPin((prev) => prev.slice(0, -1))}
+                className="brutal-press-sm rounded-[18px] border-[2.5px] border-ink bg-peach py-3.5 text-base font-extrabold text-ink cursor-pointer"
+              >
+                ⌫
+              </button>
+            </div>
+
+            <details className="rounded-[16px] border-2 border-ink bg-peach/70 p-3 text-xs font-bold">
+              <summary className="cursor-pointer">Or paste QR Pass Token instead of PIN</summary>
+              <Input
+                type="text"
+                data-testid="donor-qr-input"
+                value={qrToken}
+                onChange={(e) => {
+                  setPin("");
+                  setQrToken(e.target.value);
+                }}
+                placeholder="Paste opaque QR token"
+                className="mt-2 font-mono text-xs"
+              />
+            </details>
+
+            <FieldLabel
+              label={`Actual Quantity Handed Over (${r.quantityUnit})`}
+              hint="Partial handovers release remainder automatically"
             >
-              Clear
-            </button>
-            <button
-              type="button"
-              data-testid="pin-key-0"
-              onClick={() => appendDigit("0")}
-              className="border py-3 text-lg font-semibold"
+              <Input
+                type="number"
+                required
+                step="any"
+                min="0.001"
+                max={r.requestedQuantity}
+                data-testid="donor-handover-qty"
+                value={effectiveQty}
+                onChange={(e) => setActualQuantity(e.target.value)}
+              />
+            </FieldLabel>
+
+            <FieldLabel label="Handover Notes" hint="Optional">
+              <Input
+                type="text"
+                data-testid="donor-handover-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Condition or tray count note"
+              />
+            </FieldLabel>
+
+            <Button
+              type="submit"
+              variant="forest"
+              size="lg"
+              disabled={h.busy || (!qrToken.trim() && pin.length !== 6)}
+              data-testid="donor-handover-submit"
+              className="w-full"
             >
-              0
-            </button>
-            <button
-              type="button"
-              data-testid="pin-key-backspace"
-              onClick={() => setPin((prev) => prev.slice(0, -1))}
-              className="border py-3 text-xs"
-            >
-              ⌫
-            </button>
-          </div>
-
-          <details className="border p-2 text-xs">
-            <summary className="cursor-pointer font-medium">
-              Or paste QR Pass Token instead of PIN
-            </summary>
-            <input
-              type="text"
-              data-testid="donor-qr-input"
-              value={qrToken}
-              onChange={(e) => {
-                setPin("");
-                setQrToken(e.target.value);
-              }}
-              placeholder="Paste opaque QR token"
-              className="mt-2 w-full border p-2 font-mono text-xs"
-            />
-          </details>
-
-          <label className="block">
-            <span>Actual Quantity Handed Over ({r.quantityUnit})</span>
-            <input
-              type="number"
-              required
-              step="any"
-              min="0.001"
-              max={r.requestedQuantity}
-              data-testid="donor-handover-qty"
-              value={effectiveQty}
-              onChange={(e) => setActualQuantity(e.target.value)}
-              className="mt-1 w-full border p-2"
-            />
-          </label>
-
-          <label className="block">
-            <span>Handover Notes (optional)</span>
-            <input
-              type="text"
-              data-testid="donor-handover-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="mt-1 w-full border p-2"
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={h.busy || (!qrToken.trim() && pin.length !== 6)}
-            data-testid="donor-handover-submit"
-            className="w-full border px-3 py-2 font-medium"
-          >
-            {h.busy ? "Verifying..." : "Confirm Handover"}
-          </button>
-        </form>
+              {h.busy ? "Verifying PIN..." : "Confirm Handover"}
+            </Button>
+          </form>
+        </Card>
       ) : (
-        <section className="space-y-1 border p-3 text-xs">
+        <Card tone="sage" className="space-y-2 text-sm font-bold">
           {r.donorConfirmedHandoverAt ? (
             <>
+              <h2 className="text-2xl text-ink">Handover Recorded</h2>
               <p>
-                <strong>Handover confirmed:</strong>{" "}
-                {new Date(r.donorConfirmedHandoverAt).toLocaleString()} (reported{" "}
+                Confirmed at {new Date(r.donorConfirmedHandoverAt).toLocaleString()} (reported{" "}
                 {r.donorReportedQuantity} {r.quantityUnit}).
               </p>
-              <p>
+              <p className="text-xs text-ink/80">
                 {r.status === "COMPLETED"
-                  ? `Recipient confirmed receipt (${r.collectedQuantity} ${r.quantityUnit}). Pickup complete.`
-                  : "Waiting for recipient organization to confirm receipt."}
+                  ? `Recipient confirmed receipt (${r.collectedQuantity} ${r.quantityUnit}). Pickup complete!`
+                  : "Waiting for the recipient organization to confirm Step 2 receipt."}
               </p>
             </>
           ) : (
-            <p>Handover confirmation is only available for ACCEPTED or READY_FOR_PICKUP reservations.</p>
+            <p>
+              Handover confirmation is only available for ACCEPTED or READY_FOR_PICKUP reservations.
+            </p>
           )}
-        </section>
+        </Card>
       )}
 
       {disputeAllowed && (
-        <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-2 border p-3">
-          <h2 className="font-semibold">Report Handover Issue (Open Dispute)</h2>
-          <label className="block">
-            <span>Reason (min 10 characters)</span>
-            <textarea
-              required
-              minLength={10}
-              data-testid="dispute-reason"
-              value={disputeReason}
-              onChange={(e) => setDisputeReason(e.target.value)}
-              className="mt-1 w-full border p-2"
-              rows={2}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={h.busy}
-            data-testid="dispute-submit"
-            className="border px-3 py-1 text-xs"
-          >
-            Open Dispute
-          </button>
-        </form>
+        <Card tone="peach">
+          <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-3">
+            <h2 className="text-2xl text-ink">Report Handover Issue</h2>
+            <FieldLabel label="Dispute Reason" hint="Minimum 10 characters">
+              <Textarea
+                required
+                minLength={10}
+                data-testid="dispute-reason"
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                rows={2}
+              />
+            </FieldLabel>
+            <Button
+              type="submit"
+              variant="danger"
+              size="sm"
+              disabled={h.busy}
+              data-testid="dispute-submit"
+            >
+              Open Dispute
+            </Button>
+          </form>
+        </Card>
       )}
     </main>
   );

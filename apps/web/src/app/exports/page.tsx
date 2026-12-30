@@ -1,148 +1,180 @@
 "use client";
 
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  FieldLabel,
+  Input,
+  LoadingState,
+  NoticeBanner,
+  SkeletonCard,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useExports } from "@/hooks/use-exports";
 
 export default function ExportsPage() {
   const { user, loading: authLoading } = useAuth();
   const ex = useExports(Boolean(user));
+  const { showToast } = useToast();
 
-  if (authLoading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading) return <LoadingState label="Loading compliance reports..." cards={2} />;
+  if (!user) return <AuthRequiredState message="Sign in to view completed impact totals and PFA Schedule I/II exports." />;
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">PFA Schedule I/II Export &amp; Completed Impact</h1>
-        <button
-          type="button"
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <Badge tone="forest">Punjab PFA Schedule I / II</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Reports &amp; Completed Impact</h1>
+        </div>
+        <Button
+          variant="gold"
           disabled={ex.downloading}
           data-testid="exports-download-csv"
-          onClick={() => void ex.downloadCsv()}
-          className="border px-3 py-1 font-medium"
+          onClick={async () => {
+            await ex.downloadCsv();
+            showToast("Schedule I/II CSV downloaded");
+          }}
         >
           {ex.downloading ? "Preparing CSV..." : "Download Schedule I/II CSV"}
-        </button>
+        </Button>
       </header>
 
       {ex.preview && (
-        <p data-testid="exports-gazette-notice" className="border p-2 text-xs">
+        <Card
+          tone="gold"
+          elevated={false}
+          data-testid="exports-gazette-notice"
+          className="py-3 text-xs font-extrabold text-ink"
+        >
           {ex.preview.disclaimer}
-        </p>
+        </Card>
       )}
 
-      <section aria-label="Date range filters" className="space-y-3 border p-3">
+      <Card tone="peach" elevated={false} as="section" aria-label="Date range filters" className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {ex.presets.map((preset) => (
-            <button
+            <Button
               key={preset.id}
-              type="button"
+              variant="cream"
+              size="sm"
               data-testid={`exports-preset-${preset.id}`}
               onClick={() => ex.applyPreset(preset)}
-              className="border px-2 py-1 text-xs"
             >
               {preset.label}
-            </button>
+            </Button>
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <label className="block">
-            <span>From (PKT Date)</span>
-            <input
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FieldLabel label="From (PKT Date)">
+            <Input
               type="date"
               data-testid="exports-from"
               value={ex.from}
               onChange={(e) => ex.setFrom(e.target.value)}
-              className="mt-1 w-full border p-1"
             />
-          </label>
-          <label className="block">
-            <span>To (PKT Date, inclusive)</span>
-            <input
+          </FieldLabel>
+          <FieldLabel label="To (PKT Date, inclusive)">
+            <Input
               type="date"
               data-testid="exports-to"
               value={ex.to}
               onChange={(e) => ex.setTo(e.target.value)}
-              className="mt-1 w-full border p-1"
             />
-          </label>
+          </FieldLabel>
           <div className="flex items-end">
-            <button
-              type="button"
+            <Button
+              variant="forest"
               disabled={ex.loading}
               data-testid="exports-refresh"
               onClick={() => void ex.refresh()}
-              className="border px-3 py-1 text-xs"
+              className="w-full"
             >
               Refresh Report
-            </button>
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
 
-      {ex.error && (
-        <p role="alert" data-testid="exports-error" className="border p-2">
-          {ex.error}
-        </p>
-      )}
-      {ex.notice && (
-        <p role="status" data-testid="exports-notice" className="border p-2">
-          {ex.notice}
-        </p>
-      )}
+      {ex.error && <ErrorBanner message={ex.error} data-testid="exports-error" />}
+      {ex.notice && <NoticeBanner data-testid="exports-notice">{ex.notice}</NoticeBanner>}
 
-      <section className="space-y-2 border p-3">
-        <h2 className="font-semibold">
-          Completed-Only Rescued Totals by Unit (
-          <span data-testid="exports-completed-count">
-            {ex.impact?.completedReservationsCount ?? 0}
-          </span>{" "}
-          completed rescues)
-        </h2>
-        <p className="text-xs">
-          {ex.impact?.unitIntegrityNote ??
-            "Incompatible units are never summed into a single figure."}
-        </p>
+      <Card tone="sage" as="section" className="space-y-4">
+        <div className="space-y-1">
+          <Badge tone="avail">Completed-Only · Unit Integrity (ADR-013)</Badge>
+          <h2 className="text-3xl text-ink">
+            Rescued Totals by Unit (
+            <span data-testid="exports-completed-count">
+              {ex.impact?.completedReservationsCount ?? 0}
+            </span>{" "}
+            completed)
+          </h2>
+          <p className="text-xs font-bold text-ink/80">
+            {ex.impact?.unitIntegrityNote ??
+              "Incompatible units are never summed into a single figure."}
+          </p>
+        </div>
 
         {ex.loading ? (
-          <p>Loading totals...</p>
+          <SkeletonCard lines={2} />
         ) : !ex.impact || ex.impact.totalsByUnit.length === 0 ? (
-          <p data-testid="exports-impact-empty">No completed rescues in this date range.</p>
+          <EmptyState
+            title="No completed rescues in range"
+            description="Only reservations that have completed two-party handover confirmation appear in these totals."
+            data-testid="exports-impact-empty"
+          />
         ) : (
-          <table data-testid="exports-impact-table" className="w-full border-collapse border text-left text-xs">
-            <thead>
-              <tr>
-                <th className="border p-2">Quantity Unit</th>
-                <th className="border p-2">Total Collected (COMPLETED only)</th>
-                <th className="border p-2">Completed Rescues</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ex.impact.totalsByUnit.map((row) => (
-                <tr key={row.quantityUnit} data-testid={`exports-unit-row-${row.quantityUnit}`}>
-                  <td className="border p-2 font-medium">{row.quantityUnit}</td>
-                  <td className="border p-2">{row.totalCollected}</td>
-                  <td className="border p-2">{row.completedReservationsCount}</td>
+          <div className="overflow-x-auto rounded-[16px] border-2 border-ink bg-cream">
+            <table data-testid="exports-impact-table" className="w-full border-collapse text-left text-xs">
+              <thead className="bg-ink text-cream">
+                <tr>
+                  <th className="p-3 font-extrabold uppercase">Quantity Unit</th>
+                  <th className="p-3 font-extrabold uppercase">Total Collected (COMPLETED only)</th>
+                  <th className="p-3 font-extrabold uppercase">Completed Rescues</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {ex.impact.totalsByUnit.map((row) => (
+                  <tr
+                    key={row.quantityUnit}
+                    data-testid={`exports-unit-row-${row.quantityUnit}`}
+                    className="border-t-2 border-ink/15 font-bold"
+                  >
+                    <td className="p-3 uppercase">{row.quantityUnit}</td>
+                    <td className="p-3 font-display-heading text-xl text-forest">
+                      {row.totalCollected}
+                    </td>
+                    <td className="p-3">{row.completedReservationsCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </section>
+      </Card>
 
-      <section className="space-y-2 border p-3">
-        <h2 className="font-semibold">
-          Schedule I/II Records Preview (
-          <span data-testid="exports-preview-count">{ex.preview?.rowCount ?? 0}</span> rows)
-        </h2>
+      <Card tone="cream" as="section" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-3xl text-ink">
+            Schedule I/II Preview (
+            <span data-testid="exports-preview-count">{ex.preview?.rowCount ?? 0}</span> rows)
+          </h2>
+          <Badge tone="peach">Asia/Karachi PKT</Badge>
+        </div>
+
         {ex.preview && ex.preview.rows.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse border text-left text-xs">
-              <thead>
+          <div className="overflow-x-auto rounded-[16px] border-2 border-ink bg-white">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead className="bg-peach">
                 <tr>
                   {ex.preview.columns.map((col) => (
-                    <th key={col} className="border p-1 whitespace-nowrap">
+                    <th key={col} className="border-b-2 border-ink p-2 font-extrabold whitespace-nowrap">
                       {col}
                     </th>
                   ))}
@@ -150,9 +182,9 @@ export default function ExportsPage() {
               </thead>
               <tbody>
                 {ex.preview.rows.slice(0, 25).map((row, idx) => (
-                  <tr key={idx}>
+                  <tr key={idx} className="border-t border-ink/15 font-semibold">
                     {ex.preview!.columns.map((col) => (
-                      <td key={col} className="border p-1 whitespace-nowrap">
+                      <td key={col} className="p-2 whitespace-nowrap">
                         {row[col]}
                       </td>
                     ))}
@@ -162,9 +194,11 @@ export default function ExportsPage() {
             </table>
           </div>
         ) : (
-          <p className="text-xs">No completed records in this date window.</p>
+          <p className="text-xs font-bold text-ink/75">
+            No completed records in this date window.
+          </p>
         )}
-      </section>
+      </Card>
     </main>
   );
 }

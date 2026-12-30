@@ -1,9 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { canIssuePickupPass, canOpenDispute } from "@foodloop/contracts";
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  CountdownPill,
+  ErrorBanner,
+  ErrorState,
+  FieldLabel,
+  Input,
+  LoadingState,
+  NoticeBanner,
+  StatusChip,
+  Textarea,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useHandover } from "@/hooks/use-handover";
 import { generateQrMatrix } from "@/lib/qr-svg";
@@ -13,6 +29,7 @@ export default function NgoPickupPassPage() {
   const reservationId = typeof params?.id === "string" ? params.id : "";
   const { user, loading: authLoading } = useAuth();
   const h = useHandover(reservationId);
+  const { showToast } = useToast();
 
   const [receiptQty, setReceiptQty] = useState("");
   const [receiptNotes, setReceiptNotes] = useState("");
@@ -23,16 +40,16 @@ export default function NgoPickupPassPage() {
     [h.pass]
   );
 
-  if (authLoading || h.loading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading || h.loading) return <LoadingState label="Loading pickup pass..." cards={1} />;
+  if (!user) return <AuthRequiredState message="Sign in as the Recipient Organization to manage pickup passes." />;
   if (!h.reservation) {
     return (
-      <main className="mx-auto max-w-2xl space-y-3 p-4 text-sm">
-        <p role="alert">{h.error ?? "Reservation not found."}</p>
-        <Link href="/ngo/reservations" className="underline">
-          Back to Reservations
-        </Link>
-      </main>
+      <ErrorState
+        title="Reservation not found"
+        message={h.error ?? "We could not load this reservation."}
+        backHref="/ngo/reservations"
+        backLabel="Back to Reservations"
+      />
     );
   }
 
@@ -45,157 +62,192 @@ export default function NgoPickupPassPage() {
   const disputeAllowed = canOpenDispute(r.status, r.donorConfirmedHandoverAt);
   const effectiveReceiptQty = receiptQty || r.donorReportedQuantity || r.requestedQuantity;
 
+  const handleIssuePass = async () => {
+    const issued = await h.issuePass();
+    if (issued) {
+      showToast(`Pickup PIN ${issued.fallbackPin} ready to share with driver`);
+    }
+  };
+
   const handleReceiptSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    await h.confirmRecipientReceipt({
+    const res = await h.confirmRecipientReceipt({
       actualQuantity: Number(effectiveReceiptQty),
       notes: receiptNotes.trim() || undefined,
     });
+    if (res) {
+      showToast(
+        res.status === "COMPLETED"
+          ? "Pickup COMPLETED!"
+          : `Reservation moved to ${res.status}`
+      );
+    }
   };
 
   const handleDisputeSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await h.openDispute(disputeReason.trim());
-    if (ok) setDisputeReason("");
+    if (ok) {
+      setDisputeReason("");
+      showToast("Dispute opened for admin review");
+    }
   };
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Delegated Pickup Pass</h1>
-        <Link href="/ngo/reservations" className="border px-2 py-1 text-xs">
+    <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <Badge tone="gold">Delegated Two-Party Handover</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">Pickup Pass</h1>
+        </div>
+        <ButtonLink href="/ngo/reservations" variant="cream" size="sm">
           Back to Reservations
-        </Link>
+        </ButtonLink>
       </header>
 
-      {h.error && (
-        <p role="alert" data-testid="handover-error" className="border p-2">
-          {h.error}
-        </p>
-      )}
-      {h.notice && (
-        <p role="status" data-testid="handover-notice" className="border p-2">
-          {h.notice}
-        </p>
-      )}
+      {h.error && <ErrorBanner message={h.error} data-testid="handover-error" />}
+      {h.notice && <NoticeBanner data-testid="handover-notice">{h.notice}</NoticeBanner>}
 
-      <section className="space-y-1 border p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">
+      <Card tone="peach" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusChip status={r.status} data-testid="handover-status" />
+          <CountdownPill targetIso={r.collectionDeadline} prefix="Pickup:" />
+        </div>
+        <div>
+          <h2 className="text-3xl text-ink">
             {r.donationTitle} — {r.requestedQuantity} {r.quantityUnit}
           </h2>
-          <span data-testid="handover-status" className="border px-2 py-0.5 text-xs font-medium">
-            {r.status}
-          </span>
-        </div>
-        <p className="text-xs">
-          Food Donor: <strong>{r.donorDisplayName}</strong> · Pickup Deadline:{" "}
-          {new Date(r.collectionDeadline).toLocaleString()}
-        </p>
-        {r.pickupLocation.exactAddress && (
-          <p data-testid="pickup-exact-address" className="border p-2 text-xs">
-            <strong>Exact Pickup Address:</strong> {r.pickupLocation.exactAddress},{" "}
-            {r.pickupLocation.city}
-            {r.pickupLocation.pickupInstructions ? ` — ${r.pickupLocation.pickupInstructions}` : ""}
+          <p className="mt-1 text-xs font-bold text-ink/80">
+            Food Donor: {r.donorDisplayName} · Deadline:{" "}
+            {new Date(r.collectionDeadline).toLocaleString()}
           </p>
+        </div>
+        {r.pickupLocation.exactAddress && (
+          <div
+            data-testid="pickup-exact-address"
+            className="rounded-[16px] border-2 border-ink bg-gold p-3 text-xs font-bold text-ink"
+          >
+            <strong className="uppercase">Exact Pickup Address:</strong>{" "}
+            {r.pickupLocation.exactAddress}, {r.pickupLocation.city}
+            {r.pickupLocation.pickupInstructions ? ` — ${r.pickupLocation.pickupInstructions}` : ""}
+          </div>
         )}
-      </section>
+      </Card>
 
       {passAllowed && (
-        <section className="space-y-3 border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Single-Use Pickup Code (Driver Needs No Account)</h2>
-            <button
-              type="button"
+        <Card tone="cream" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl text-ink">Single-Use Driver Pass</h2>
+              <p className="text-xs font-semibold text-ink/75">
+                Drivers need zero FoodLoop accounts — share the 6-digit PIN or QR code.
+              </p>
+            </div>
+            <Button
+              variant="gold"
               disabled={h.busy}
               data-testid="issue-pickup-pass-btn"
-              onClick={() => void h.issuePass()}
-              className="border px-3 py-1 font-medium"
+              onClick={() => void handleIssuePass()}
             >
               {h.busy ? "Generating..." : h.pass ? "Rotate Pickup Pass" : "Generate Pickup Pass"}
-            </button>
+            </Button>
           </div>
 
           {h.pass && (
-            <div data-testid="pickup-pass-card" className="space-y-3 border p-3">
-              <div>
-                <p className="text-xs">6-Digit Fallback PIN (give to donor at pickup):</p>
+            <div
+              data-testid="pickup-pass-card"
+              className="space-y-4 rounded-[22px] border-[2.5px] border-ink bg-gold p-5 shadow-brutal"
+            >
+              <div className="text-center">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-ink/80">
+                  6-Digit Fallback PIN
+                </p>
                 <p
                   data-testid="pickup-pass-pin"
-                  className="font-mono text-3xl font-bold tracking-widest"
+                  className="mt-1 font-display-heading text-6xl tracking-[0.18em] text-ink sm:text-7xl"
                 >
                   {h.pass.fallbackPin}
                 </p>
               </div>
 
               {qrMatrix && (
-                <div>
-                  <p className="text-xs">Opaque QR Pass (zero PII):</p>
-                  <svg
-                    data-testid="pickup-pass-qr"
-                    role="img"
-                    aria-label="Delegated pickup pass QR code"
-                    viewBox={`0 0 ${qrMatrix.length + 8} ${qrMatrix.length + 8}`}
-                    className="h-44 w-44 border bg-white p-1"
-                  >
-                    <rect width="100%" height="100%" fill="#ffffff" />
-                    {qrMatrix.map((row, rIdx) =>
-                      row.map((dark, cIdx) =>
-                        dark ? (
-                          <rect
-                            key={`${rIdx}-${cIdx}`}
-                            x={cIdx + 4}
-                            y={rIdx + 4}
-                            width={1}
-                            height={1}
-                            fill="#000000"
-                          />
-                        ) : null
-                      )
-                    )}
-                  </svg>
+                <div className="flex flex-col items-center gap-2">
+                  <div className="rounded-[18px] border-[2.5px] border-ink bg-white p-3 shadow-brutal-sm">
+                    <svg
+                      data-testid="pickup-pass-qr"
+                      role="img"
+                      aria-label="Delegated pickup pass QR code"
+                      viewBox={`0 0 ${qrMatrix.length + 8} ${qrMatrix.length + 8}`}
+                      className="h-44 w-44"
+                    >
+                      <rect width="100%" height="100%" fill="#ffffff" />
+                      {qrMatrix.map((row, rIdx) =>
+                        row.map((dark, cIdx) =>
+                          dark ? (
+                            <rect
+                              key={`${rIdx}-${cIdx}`}
+                              x={cIdx + 4}
+                              y={rIdx + 4}
+                              width={1}
+                              height={1}
+                              fill="#000000"
+                            />
+                          ) : null
+                        )
+                      )}
+                    </svg>
+                  </div>
+                  <p className="text-[11px] font-extrabold uppercase text-ink/75">
+                    Opaque single-use QR (zero PII embedded)
+                  </p>
                 </div>
               )}
 
-              <p className="break-all text-xs">
-                Token: <code data-testid="pickup-pass-token">{h.pass.qrToken}</code>
-              </p>
-              <p className="text-xs">
-                Valid until: {new Date(h.pass.expiresAt).toLocaleString()}
-              </p>
+              <div className="rounded-[14px] border-2 border-ink bg-cream p-2.5 text-xs font-semibold">
+                <p className="break-all">
+                  Token: <code data-testid="pickup-pass-token">{h.pass.qrToken}</code>
+                </p>
+                <p className="mt-1 text-ink/75">
+                  Valid until: {new Date(h.pass.expiresAt).toLocaleString()}
+                </p>
+              </div>
 
               {h.whatsappShareUrl && (
-                <a
+                <ButtonLink
                   href={h.whatsappShareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  variant="forest"
+                  size="lg"
                   data-testid="pickup-pass-whatsapp"
-                  className="inline-block border px-3 py-1 text-xs font-medium underline"
+                  className="w-full"
                 >
                   Share Pass to Driver via WhatsApp
-                </a>
+                </ButtonLink>
               )}
             </div>
           )}
-        </section>
+        </Card>
       )}
 
       {r.donorConfirmedHandoverAt && (
-        <section className="space-y-3 border p-3">
-          <h2 className="font-semibold">Step 2: Confirm Food Receipt</h2>
-          <p className="text-xs">
-            Donor confirmed handover at {new Date(r.donorConfirmedHandoverAt).toLocaleString()}
-            {r.donorReportedQuantity
-              ? ` — reported quantity: ${r.donorReportedQuantity} ${r.quantityUnit}`
-              : ""}
-            .
-          </p>
+        <Card tone="sage" className="space-y-4">
+          <div className="space-y-1">
+            <Badge tone="avail">Step 2 · Receipt Confirmation</Badge>
+            <h2 className="text-3xl text-ink">Confirm Food Receipt</h2>
+            <p className="text-xs font-bold text-ink/80">
+              Donor confirmed handover at {new Date(r.donorConfirmedHandoverAt).toLocaleString()}
+              {r.donorReportedQuantity
+                ? ` — reported quantity: ${r.donorReportedQuantity} ${r.quantityUnit}`
+                : ""}
+              .
+            </p>
+          </div>
 
           {canConfirmReceipt ? (
-            <form onSubmit={(e) => void handleReceiptSubmit(e)} className="space-y-2">
-              <label className="block">
-                <span>Actual Quantity Received ({r.quantityUnit})</span>
-                <input
+            <form onSubmit={(e) => void handleReceiptSubmit(e)} className="space-y-3">
+              <FieldLabel label={`Actual Quantity Received (${r.quantityUnit})`}>
+                <Input
                   type="number"
                   required
                   step="any"
@@ -204,60 +256,61 @@ export default function NgoPickupPassPage() {
                   data-testid="recipient-confirm-qty"
                   value={effectiveReceiptQty}
                   onChange={(e) => setReceiptQty(e.target.value)}
-                  className="mt-1 w-full border p-2"
                 />
-              </label>
-              <label className="block">
-                <span>Receipt Notes (optional)</span>
-                <input
+              </FieldLabel>
+              <FieldLabel label="Receipt Notes" hint="Optional">
+                <Input
                   type="text"
                   data-testid="recipient-confirm-notes"
                   value={receiptNotes}
                   onChange={(e) => setReceiptNotes(e.target.value)}
-                  className="mt-1 w-full border p-2"
+                  placeholder="Condition / temperature check"
                 />
-              </label>
-              <button
+              </FieldLabel>
+              <Button
                 type="submit"
+                variant="forest"
+                size="lg"
                 disabled={h.busy}
                 data-testid="recipient-confirm-submit"
-                className="border px-3 py-2 font-medium"
+                className="w-full"
               >
                 {h.busy ? "Confirming..." : "Confirm Receipt & Complete Pickup"}
-              </button>
+              </Button>
             </form>
           ) : (
-            <p className="text-xs">
-              Final recorded collected quantity: <strong>{r.collectedQuantity} {r.quantityUnit}</strong>
-            </p>
+            <div className="rounded-[16px] border-2 border-ink bg-cream p-3 text-sm font-extrabold">
+              Final recorded collected quantity: {r.collectedQuantity} {r.quantityUnit}
+            </div>
           )}
-        </section>
+        </Card>
       )}
 
       {disputeAllowed && (
-        <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-2 border p-3">
-          <h2 className="font-semibold">Report Handover Issue (Open Dispute)</h2>
-          <label className="block">
-            <span>Reason (min 10 characters)</span>
-            <textarea
-              required
-              minLength={10}
-              data-testid="dispute-reason"
-              value={disputeReason}
-              onChange={(e) => setDisputeReason(e.target.value)}
-              className="mt-1 w-full border p-2"
-              rows={2}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={h.busy}
-            data-testid="dispute-submit"
-            className="border px-3 py-1 text-xs"
-          >
-            Open Dispute
-          </button>
-        </form>
+        <Card tone="peach">
+          <form onSubmit={(e) => void handleDisputeSubmit(e)} className="space-y-3">
+            <h2 className="text-2xl text-ink">Report Handover Issue</h2>
+            <FieldLabel label="Reason" hint="Minimum 10 characters">
+              <Textarea
+                required
+                minLength={10}
+                data-testid="dispute-reason"
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                rows={2}
+              />
+            </FieldLabel>
+            <Button
+              type="submit"
+              variant="danger"
+              size="sm"
+              disabled={h.busy}
+              data-testid="dispute-submit"
+            >
+              Open Dispute
+            </Button>
+          </form>
+        </Card>
       )}
     </main>
   );

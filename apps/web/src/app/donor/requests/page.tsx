@@ -1,135 +1,194 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { canCancelReservation } from "@foodloop/contracts";
+import {
+  AuthRequiredState,
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  CountdownPill,
+  EmptyState,
+  ErrorBanner,
+  Input,
+  LoadingState,
+  NoticeBanner,
+  Select,
+  StatusChip,
+  useToast,
+} from "@/components/ui";
 import { useAuth } from "@/hooks/use-auth";
 import { useReservations } from "@/hooks/use-reservations";
 
 export default function DonorRequestsPage() {
   const { user, loading: authLoading } = useAuth();
   const res = useReservations("");
+  const { showToast } = useToast();
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  if (authLoading || res.loading) return <main className="p-4 text-sm">Loading...</main>;
-  if (!user) return <main className="p-4 text-sm">Please login first.</main>;
+  if (authLoading || res.loading) {
+    return <LoadingState label="Loading incoming requests..." cards={2} />;
+  }
+  if (!user) return <AuthRequiredState message="Sign in as a Food Donor to review NGO reservation requests." />;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Incoming Reservation Requests ({res.total})</h1>
-        <select
-          aria-label="Filter reservations by status"
-          value={res.statusFilter}
-          onChange={(e) => res.setStatusFilter(e.target.value)}
-          className="border p-1 text-sm"
-        >
-          <option value="">All</option>
-          <option value="REQUESTED">Requested (Pending Hold)</option>
-          <option value="ACCEPTED">Accepted</option>
-          <option value="READY_FOR_PICKUP">Ready for Pickup</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="CANCELLED">Cancelled</option>
-          <option value="DECLINED">Declined</option>
-          <option value="EXPIRED">Expired</option>
-        </select>
+    <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <Badge tone="orange">Incoming Queue</Badge>
+          <h1 className="text-4xl text-ink sm:text-5xl">
+            Reservation Requests ({res.total})
+          </h1>
+        </div>
+        <div className="w-full sm:w-56">
+          <Select
+            aria-label="Filter reservations by status"
+            value={res.statusFilter}
+            onChange={(e) => res.setStatusFilter(e.target.value)}
+            className="mt-0"
+          >
+            <option value="">All statuses</option>
+            <option value="REQUESTED">Requested (Pending Hold)</option>
+            <option value="ACCEPTED">Accepted</option>
+            <option value="READY_FOR_PICKUP">Ready for Pickup</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="DISPUTED">Disputed</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="DECLINED">Declined</option>
+            <option value="EXPIRED">Expired</option>
+          </Select>
+        </div>
       </header>
 
-      {res.error && <p role="alert" className="border p-2">{res.error}</p>}
-      {res.notice && <p role="status" className="border p-2">{res.notice}</p>}
+      {res.error && <ErrorBanner message={res.error} />}
+      {res.notice && <NoticeBanner>{res.notice}</NoticeBanner>}
 
       {res.items.length === 0 ? (
-        <p>No reservation requests found.</p>
+        <EmptyState
+          title="No reservation requests"
+          description="When verified Recipient Organizations claim your published surplus listings, their holds appear here."
+          action={
+            <ButtonLink href="/donor/listings" variant="gold">
+              View My Listings
+            </ButtonLink>
+          }
+        />
       ) : (
-        <section className="space-y-3">
+        <section className="space-y-4">
           {res.items.map((item) => {
             const busy = res.busyId === item.id;
             const cancellable = canCancelReservation(item.status, item.donorConfirmedHandoverAt);
             return (
-              <article key={item.id} data-testid={`donor-request-${item.id}`} className="space-y-2 border p-3">
-                <header className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-semibold">
+              <Card
+                key={item.id}
+                as="article"
+                tone={item.status === "REQUESTED" ? "gold" : "cream"}
+                data-testid={`donor-request-${item.id}`}
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusChip
+                    status={item.status}
+                    data-testid={`reservation-status-${item.id}`}
+                  />
+                  {item.holdExpiresAt && item.status === "REQUESTED" ? (
+                    <CountdownPill targetIso={item.holdExpiresAt} prefix="Hold:" />
+                  ) : (
+                    <CountdownPill targetIso={item.collectionDeadline} prefix="Pickup:" />
+                  )}
+                </div>
+
+                <div>
+                  <h2 className="text-3xl text-ink">
                     {item.donationTitle} — {item.requestedQuantity} {item.quantityUnit}
                   </h2>
-                  <span data-testid={`reservation-status-${item.id}`} className="text-xs">{item.status}</span>
-                </header>
-                <p className="text-xs">
-                  Recipient Organization: <strong>{item.recipientDisplayName}</strong>
-                  {item.collectorName ? ` · Collector: ${item.collectorName}` : ""}
-                  {item.collectorPhone ? ` (${item.collectorPhone})` : ""}
-                </p>
-                {item.holdExpiresAt && item.status === "REQUESTED" && (
-                  <p className="text-xs">
-                    Hold expires: {new Date(item.holdExpiresAt).toLocaleString()}
+                  <p className="mt-1 text-sm font-bold text-ink/80">
+                    Recipient Organization: {item.recipientDisplayName}
+                    {item.collectorName ? ` · Collector: ${item.collectorName}` : ""}
+                    {item.collectorPhone ? ` (${item.collectorPhone})` : ""}
                   </p>
-                )}
+                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 border-t-2 border-ink/15 pt-3">
                   {item.status === "REQUESTED" && (
                     <>
-                      <button
-                        type="button"
+                      <Button
+                        variant="forest"
+                        size="sm"
                         disabled={busy}
                         data-testid={`accept-reservation-${item.id}`}
-                        onClick={() => void res.accept(item.id)}
-                        className="border px-2 py-1 text-xs font-medium"
+                        onClick={async () => {
+                          await res.accept(item.id);
+                          showToast("Reservation accepted — pickup address unlocked for NGO");
+                        }}
                       >
                         Accept
-                      </button>
-                      <input
+                      </Button>
+                      <Input
                         type="text"
                         placeholder="Decline / cancel reason (optional)"
                         value={reasons[item.id] ?? ""}
                         onChange={(e) =>
                           setReasons((prev) => ({ ...prev, [item.id]: e.target.value }))
                         }
-                        className="border p-1 text-xs"
+                        className="mt-0 min-h-9 max-w-xs flex-1 py-1 text-xs"
                       />
-                      <button
-                        type="button"
+                      <Button
+                        variant="danger"
+                        size="sm"
                         disabled={busy}
-                        onClick={() => void res.decline(item.id, reasons[item.id] || undefined)}
-                        className="border px-2 py-1 text-xs"
+                        onClick={async () => {
+                          await res.decline(item.id, reasons[item.id] || undefined);
+                          showToast("Reservation declined and stock released");
+                        }}
                       >
                         Decline
-                      </button>
+                      </Button>
                     </>
                   )}
                   {item.status === "ACCEPTED" && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="gold"
+                      size="sm"
                       disabled={busy}
                       data-testid={`ready-reservation-${item.id}`}
-                      onClick={() => void res.markReady(item.id)}
-                      className="border px-2 py-1 text-xs font-medium"
+                      onClick={async () => {
+                        await res.markReady(item.id);
+                        showToast("Marked ready for pickup");
+                      }}
                     >
                       Mark Ready for Pickup
-                    </button>
+                    </Button>
                   )}
                   {(item.status === "ACCEPTED" ||
                     item.status === "READY_FOR_PICKUP" ||
                     item.status === "COMPLETED" ||
                     item.status === "DISPUTED") && (
-                    <Link
+                    <ButtonLink
                       href={`/donor/handover/${item.id}`}
+                      variant="orange"
+                      size="sm"
                       data-testid={`open-handover-${item.id}`}
-                      className="border px-2 py-1 text-xs font-medium"
                     >
                       {item.donorConfirmedHandoverAt ? "Handover Details" : "Confirm Handover (PIN)"}
-                    </Link>
+                    </ButtonLink>
                   )}
                   {cancellable && item.status !== "REQUESTED" && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="cream"
+                      size="sm"
                       disabled={busy}
-                      onClick={() => void res.cancel(item.id, reasons[item.id] || undefined)}
-                      className="border px-2 py-1 text-xs"
+                      onClick={async () => {
+                        await res.cancel(item.id, reasons[item.id] || undefined);
+                        showToast("Reservation cancelled");
+                      }}
                     >
                       Cancel
-                    </button>
+                    </Button>
                   )}
                 </div>
-              </article>
+              </Card>
             );
           })}
         </section>

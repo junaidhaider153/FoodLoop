@@ -6,6 +6,7 @@ export type BadgeTone =
   | "urgent"
   | "soon"
   | "gold"
+  | "orange"
   | "sage"
   | "peach"
   | "forest"
@@ -18,6 +19,7 @@ const BADGE_STYLES: Record<BadgeTone, string> = {
   urgent: "bg-urgent text-cream",
   soon: "bg-soon text-ink",
   gold: "bg-gold text-ink",
+  orange: "bg-orange text-ink",
   sage: "bg-sage text-ink",
   peach: "bg-peach text-ink",
   forest: "bg-forest text-cream",
